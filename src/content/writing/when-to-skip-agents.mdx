@@ -1,0 +1,19 @@
+---
+title: When to Skip Agents and Build a Boring Pipeline
+date: 2026-12-10
+takeaway: Reserve open-ended agent loops for genuinely ambiguous tasks; deterministic stages win on cost, latency, and debuggability.
+---
+
+import D3Example from '../../components/D3Example.astro';
+
+This is a placeholder essay in the `writing` MDX collection demonstrating how interactive D3 diagrams can sit directly inside editorial posts.
+
+## The Autonomy Tax
+
+Every extra degree of freedom you hand to a model trades away predictability. When the workflow steps are already known, explicit routing and typed handoffs outperform open-ended tool loops on reliability and observability.
+
+<D3Example />
+
+## Practical Rule of Thumb
+
+Start with the simplest structure that can express the problem—often a single well-scoped prompt or a two-step pipeline—and only introduce agentic branching where static control flow genuinely breaks down.

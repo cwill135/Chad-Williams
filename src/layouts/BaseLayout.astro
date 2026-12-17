@@ -1,0 +1,61 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Chad Williams — AI Workflows & System Design',
+  description = 'Personal portfolio and writing exploring AI workflows, system architecture, and practical builds.',
+} = Astro.props;
+
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title}</title>
+  </head>
+  <body class="min-h-screen bg-paper text-ink flex flex-col">
+    <header class="w-full border-b border-border/80">
+      <div class="mx-auto flex max-w-2xl items-center justify-between px-6 py-6">
+        <a
+          href="/"
+          class="font-serif text-xl font-medium tracking-tight text-ink transition-colors hover:text-accent"
+        >
+          Chad Williams
+        </a>
+        <nav aria-label="Primary" class="flex items-center gap-6 text-sm text-muted">
+          <a href="/#projects" class="transition-colors hover:text-accent">Projects</a>
+          <a href="/#writing" class="transition-colors hover:text-accent">Writing</a>
+          <a href="/#about" class="transition-colors hover:text-accent">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-2xl flex-1 px-6 py-14 sm:py-16">
+      <slot />
+    </main>
+
+    <footer class="w-full border-t border-border/80">
+      <div class="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>&copy; {year} Chad Williams</p>
+        <p>Notes on AI workflows, architecture, and practical systems.</p>
+      </div>
+    </footer>
+  </body>
+</html>

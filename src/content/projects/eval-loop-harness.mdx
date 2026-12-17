@@ -1,0 +1,17 @@
+---
+title: Evaluation Harness for Multi-Step Workflows
+summary: Lightweight regression framework for comparing prompt and retrieval changes before shipping.
+tag: AI Workflow
+order: 1
+---
+
+This is a placeholder project entry in the `projects` MDX collection.
+
+## Architecture Notes
+
+Most AI regressions are silent until users hit edge cases. Splitting evaluation into fast deterministic checks (schema validity, citation presence, latency budget) and slower model-graded rubrics keeps iteration quick without flying blind.
+
+## Key Trade-offs
+
+- **Deterministic checks first**: catch structural breaks in milliseconds before paying for LLM judges.
+- **Small curated golden sets**: 30–50 representative examples beat thousands of noisy synthetic rows early on.

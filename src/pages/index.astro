@@ -1,0 +1,158 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const projectEntries = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+
+const writingEntries = (await getCollection('writing'))
+  .filter((entry) => !entry.data.draft)
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+
+interface ProjectItem {
+  title: string;
+  summary: string;
+  tag: string;
+  href?: string;
+}
+
+interface WritingItem {
+  title: string;
+  date: Date;
+  takeaway: string;
+  href?: string;
+}
+
+const projects: ProjectItem[] = [
+  ...projectEntries.map((entry) => ({
+    title: entry.data.title,
+    summary: entry.data.summary,
+    tag: entry.data.tag,
+    href: `/projects/${entry.id}`,
+  })),
+  {
+    title: 'Context Budget & Retrieval Inspector',
+    summary: 'Visualizing token allocation, chunk overlap, and grounding failures across RAG pipelines.',
+    tag: 'Architecture',
+  },
+  {
+    title: 'Human-in-the-Loop Triage Queue',
+    summary: 'Confidence-gated review interface balancing automation throughput with editorial oversight.',
+    tag: 'System Design',
+  },
+];
+
+const writing: WritingItem[] = [
+  ...writingEntries.map((entry) => ({
+    title: entry.data.title,
+    date: entry.data.date,
+    takeaway: entry.data.takeaway,
+    href: `/writing/${entry.id}`,
+  })),
+  {
+    title: 'Designing Evals That Survive Model Upgrades',
+    date: new Date('2026-11-18T00:00:00Z'),
+    takeaway: 'Anchor evaluation suites to business invariants and failure modes rather than brittle phrasing.',
+  },
+  {
+    title: 'Context Architecture Beats Prompt Cleverness',
+    date: new Date('2026-10-29T00:00:00Z'),
+    takeaway: 'What you retrieve, structure, and omit matters far more than wording tweaks in the system prompt.',
+  },
+];
+
+const formatDate = (date: Date) =>
+  new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+---
+
+<BaseLayout>
+  <!-- Intro / About -->
+  <section id="about" class="pb-14 border-b border-border">
+    <h1 class="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+      Practical AI systems, thoughtfully designed.
+    </h1>
+    <p class="mt-5 text-base leading-relaxed text-muted sm:text-lg">
+      This site explores AI workflows, system architecture, and practical builds—focusing on
+      approaches, mental models, and engineering trade-offs rather than raw coding tutorials.
+    </p>
+  </section>
+
+  <!-- Projects -->
+  <section id="projects" class="py-14 border-b border-border">
+    <div class="mb-7 flex items-baseline justify-between">
+      <h2 class="font-serif text-2xl font-medium tracking-tight text-ink">Projects</h2>
+      <span class="text-xs uppercase tracking-wider text-muted">Selected Builds</span>
+    </div>
+
+    <div class="grid gap-4">
+      {
+        projects.map((project) => (
+          <article class="group rounded-lg border border-border bg-surface/70 p-5 transition-colors hover:border-accent/40 hover:bg-surface">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <h3 class="text-base font-medium text-ink">
+                {project.href ? (
+                  <a
+                    href={project.href}
+                    class="transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline"
+                  >
+                    {project.title}
+                  </a>
+                ) : (
+                  project.title
+                )}
+              </h3>
+              <span class="shrink-0 rounded-full border border-accent/20 bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
+                {project.tag}
+              </span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-muted">{project.summary}</p>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Writing -->
+  <section id="writing" class="pt-14">
+    <div class="mb-7 flex items-baseline justify-between">
+      <h2 class="font-serif text-2xl font-medium tracking-tight text-ink">Writing</h2>
+      <span class="text-xs uppercase tracking-wider text-muted">Notes &amp; Trade-offs</span>
+    </div>
+
+    <ul class="divide-y divide-border/80">
+      {
+        writing.map((post) => (
+          <li class="py-5 first:pt-0 last:pb-0">
+            <article class="flex flex-col gap-1.5">
+              <time
+                datetime={post.date.toISOString().slice(0, 10)}
+                class="text-xs tabular-nums text-muted"
+              >
+                {formatDate(post.date)}
+              </time>
+              <h3 class="font-serif text-xl font-medium leading-snug text-ink">
+                {post.href ? (
+                  <a
+                    href={post.href}
+                    class="transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline"
+                  >
+                    {post.title}
+                  </a>
+                ) : (
+                  post.title
+                )}
+              </h3>
+              <p class="text-sm leading-relaxed text-muted">{post.takeaway}</p>
+            </article>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>

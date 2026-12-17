@@ -12,11 +12,12 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content } = await render(entry);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <BaseLayout title={`${entry.data.title} — Chad Williams`} description={entry.data.summary}>
   <article>
-    <a href="/#projects" class="text-sm text-muted transition-colors hover:text-accent">
+    <a href={`${base}/#projects`} class="text-sm text-muted transition-colors hover:text-accent">
       &larr; Back to projects
     </a>
 

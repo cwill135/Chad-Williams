@@ -12,6 +12,7 @@ const {
 } = Astro.props;
 
 const year = new Date().getFullYear();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <!doctype html>
@@ -21,7 +22,7 @@ const year = new Date().getFullYear();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -34,15 +35,15 @@ const year = new Date().getFullYear();
     <header class="w-full border-b border-border/80">
       <div class="mx-auto flex max-w-2xl items-center justify-between px-6 py-6">
         <a
-          href="/"
+          href={`${base}/`}
           class="font-serif text-xl font-medium tracking-tight text-ink transition-colors hover:text-accent"
         >
           Chad Williams
         </a>
         <nav aria-label="Primary" class="flex items-center gap-6 text-sm text-muted">
-          <a href="/#projects" class="transition-colors hover:text-accent">Projects</a>
-          <a href="/#writing" class="transition-colors hover:text-accent">Writing</a>
-          <a href="/#about" class="transition-colors hover:text-accent">About</a>
+          <a href={`${base}/#projects`} class="transition-colors hover:text-accent">Projects</a>
+          <a href={`${base}/#writing`} class="transition-colors hover:text-accent">Writing</a>
+          <a href={`${base}/#about`} class="transition-colors hover:text-accent">About</a>
         </nav>
       </div>
     </header>

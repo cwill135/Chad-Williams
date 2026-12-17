@@ -2,6 +2,8 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 const projectEntries = (await getCollection('projects')).sort(
   (a, b) => a.data.order - b.data.order
 );
@@ -29,7 +31,7 @@ const projects: ProjectItem[] = [
     title: entry.data.title,
     summary: entry.data.summary,
     tag: entry.data.tag,
-    href: `/projects/${entry.id}`,
+    href: `${base}/projects/${entry.id}`,
   })),
   {
     title: 'Context Budget & Retrieval Inspector',
@@ -48,7 +50,7 @@ const writing: WritingItem[] = [
     title: entry.data.title,
     date: entry.data.date,
     takeaway: entry.data.takeaway,
-    href: `/writing/${entry.id}`,
+    href: `${base}/writing/${entry.id}`,
   })),
   {
     title: 'Designing Evals That Survive Model Upgrades',

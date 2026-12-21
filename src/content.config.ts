@@ -18,6 +18,7 @@ const writing = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     takeaway: z.string(),
+    audience: z.enum(['stakeholder', 'developer']).optional(),
     draft: z.boolean().default(false),
   }),
 });

@@ -31,12 +31,19 @@ const formattedDate = new Intl.DateTimeFormat('en-US', {
     </a>
 
     <header class="mt-6 border-b border-border pb-8">
+      <div class="flex items-center gap-2">
       <time
         datetime={entry.data.date.toISOString().slice(0, 10)}
         class="text-xs uppercase tracking-wider text-muted"
       >
         {formattedDate}
       </time>
+        {entry.data.audience && (
+          <span class="rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-accent">
+            {entry.data.audience === 'developer' ? 'Developer' : 'Stakeholder'}
+          </span>
+        )}
+      </div>
       <h1 class="mt-2 font-serif text-3xl font-medium tracking-tight text-ink">
         {entry.data.title}
       </h1>

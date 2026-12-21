@@ -23,6 +23,7 @@ interface WritingItem {
   title: string;
   date: Date;
   takeaway: string;
+  audience?: 'stakeholder' | 'developer';
   href?: string;
 }
 
@@ -37,6 +38,7 @@ const writing: WritingItem[] = writingEntries.map((entry) => ({
   title: entry.data.title,
   date: entry.data.date,
   takeaway: entry.data.takeaway,
+  audience: entry.data.audience,
   href: `${base}/writing/${entry.id}`,
 }));
 
@@ -110,12 +112,19 @@ const formatDate = (date: Date) =>
         writing.map((post) => (
           <li class="py-5 first:pt-0 last:pb-0">
             <article class="flex flex-col gap-1.5">
+              <div class="flex items-center gap-2">
               <time
                 datetime={post.date.toISOString().slice(0, 10)}
                 class="text-xs tabular-nums text-muted"
               >
                 {formatDate(post.date)}
               </time>
+                {post.audience && (
+                  <span class="rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-accent">
+                    {post.audience === 'developer' ? 'Developer' : 'Stakeholder'}
+                  </span>
+                )}
+              </div>
               <h3 class="font-serif text-xl font-medium leading-snug text-ink">
                 {post.href ? (
                   <a

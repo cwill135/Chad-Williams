@@ -1,0 +1,1064 @@
+---
+interface Props {
+  caption?: string;
+}
+
+const {
+  caption = 'Illustrative context budget comparing a 2,000-line monolithic instruction file (~20k tokens) against a three-tier Agent Skill across three prompt scenarios.',
+} = Astro.props;
+---
+
+<figure
+  class="spd-figure my-8 rounded-xl border border-border bg-surface p-5 sm:p-6"
+  data-skill-progressive-disclosure
+>
+  <div class="spd-header">
+    <div>
+      <div class="spd-kicker">Interactive Architecture</div>
+      <div class="spd-title">Three-Tier Progressive Disclosure &amp; Context Budget</div>
+    </div>
+
+    <div class="spd-tabs" role="tablist" aria-label="Prompt scenario">
+      <button
+        type="button"
+        role="tab"
+        class="spd-tab"
+        data-scenario-btn="unrelated"
+        aria-selected="false"
+      >
+        Unrelated prompt
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="spd-tab is-active"
+        data-scenario-btn="standard"
+        aria-selected="true"
+      >
+        Standard run
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="spd-tab"
+        data-scenario-btn="edge"
+        aria-selected="false"
+      >
+        Edge-case run
+      </button>
+    </div>
+  </div>
+
+  <div class="spd-prompt-bar" aria-live="polite">
+    <span class="spd-prompt-label">Prompt</span>
+    <span class="spd-prompt-quote" data-prompt-text>&ldquo;Give me my morning briefing.&rdquo;</span>
+    <span class="spd-prompt-outcome" data-prompt-outcome>Skill triggered &middot; conditional playbook skipped</span>
+  </div>
+
+  <!-- 3-Tier Stack -->
+  <div class="spd-stack">
+    <!-- Tier 1 -->
+    <div class="spd-tier is-active" data-tier="t1">
+      <div class="spd-tier-top">
+        <div class="spd-tier-heading">
+          <span class="spd-badge spd-badge-t1">Tier 1</span>
+          <span class="spd-tier-name">Startup Metadata</span>
+          <span class="spd-mono-tag">YAML frontmatter</span>
+        </div>
+        <div class="spd-tier-meta">
+          <span class="spd-status" data-status="t1">Always loaded &middot; matched</span>
+          <span class="spd-tokens" data-tokens="t1">~80 tok</span>
+        </div>
+      </div>
+      <div class="spd-tier-desc">
+        Only <span class="spd-inline-code">name</span> and <span class="spd-inline-code">description</span> sit in context at startup to route triggers and negative boundaries.
+      </div>
+    </div>
+
+    <div class="spd-connector is-active" data-connector="c1" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2V13M8 13L4.5 9.5M8 13L11.5 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span data-connector-label="c1">Trigger matched &rarr; load skill body</span>
+    </div>
+
+    <!-- Tier 2 -->
+    <div class="spd-tier is-active" data-tier="t2">
+      <div class="spd-tier-top">
+        <div class="spd-tier-heading">
+          <span class="spd-badge spd-badge-t2">Tier 2</span>
+          <span class="spd-tier-name">Skill Router</span>
+          <span class="spd-mono-tag">SKILL.md (&lt;500 lines)</span>
+        </div>
+        <div class="spd-tier-meta">
+          <span class="spd-status" data-status="t2">Loaded on trigger</span>
+          <span class="spd-tokens" data-tokens="t2">~2,200 tok</span>
+        </div>
+      </div>
+      <div class="spd-chips">
+        <span class="spd-chip">Guardrails</span>
+        <span class="spd-chip">Core workflow</span>
+        <span class="spd-chip">Conditional pointers</span>
+        <span class="spd-chip">Verification checklist</span>
+      </div>
+    </div>
+
+    <div class="spd-connector is-active" data-connector="c2" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2V13M8 13L4.5 9.5M8 13L11.5 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span data-connector-label="c2">Step demands resource &rarr; fetch selectively</span>
+    </div>
+
+    <!-- Tier 3 -->
+    <div class="spd-tier is-active" data-tier="t3">
+      <div class="spd-tier-top">
+        <div class="spd-tier-heading">
+          <span class="spd-badge spd-badge-t3">Tier 3</span>
+          <span class="spd-tier-name">On-Demand Resources</span>
+          <span class="spd-mono-tag">Sibling folders</span>
+        </div>
+        <div class="spd-tier-meta">
+          <span class="spd-status" data-status="t3">3 of 4 loaded</span>
+          <span class="spd-tokens" data-tokens="t3">~2,120 tok</span>
+        </div>
+      </div>
+
+      <div class="spd-subgrid">
+        <div class="spd-subcard spd-subcard-wide is-active" data-resource="references">
+          <div class="spd-subcard-header">
+            <div class="spd-subcard-title">references/</div>
+            <div class="spd-subcard-note-inline">Loaded selectively by step</div>
+          </div>
+          <div class="spd-file-list">
+            <div class="spd-file-row is-loaded" data-file="rubric">
+              <span class="spd-dot"></span>
+              <span class="spd-file-name">priority-rubric.md</span>
+              <span class="spd-file-tok" data-file-tok="rubric">1,100</span>
+            </div>
+            <div class="spd-file-row is-skipped" data-file="escalation">
+              <span class="spd-dot"></span>
+              <span class="spd-file-name">exec-and-escalation.md</span>
+              <span class="spd-file-tok" data-file-tok="escalation">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="spd-subcard is-active" data-resource="scripts">
+          <div class="spd-subcard-title">scripts/</div>
+          <div class="spd-file-row is-loaded" data-file="script">
+            <span class="spd-dot"></span>
+            <span class="spd-file-name">fetch_morning_feed.py</span>
+            <span class="spd-file-tok" data-file-tok="script">650*</span>
+          </div>
+          <div class="spd-subcard-note" data-script-note>Runs out-of-context; JSON stdout only</div>
+        </div>
+
+        <div class="spd-subcard is-active" data-resource="assets">
+          <div class="spd-subcard-title">assets/</div>
+          <div class="spd-file-row is-loaded" data-file="template">
+            <span class="spd-dot"></span>
+            <span class="spd-file-name">briefing-template.md</span>
+            <span class="spd-file-tok" data-file-tok="template">370</span>
+          </div>
+          <div class="spd-subcard-note">Output layout read at render step</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Context Budget Chart (D3) -->
+  <div class="spd-chart-section">
+    <div class="spd-chart-header">
+      <div class="spd-chart-title">Context Loaded for This Turn</div>
+      <div class="spd-savings-pill" data-savings-pill>&minus;78% tokens vs. monolith</div>
+    </div>
+
+    <div class="spd-chart-mount" data-d3-budget></div>
+
+    <div class="spd-legend" aria-label="Chart legend">
+      <span class="spd-legend-item"><span class="spd-swatch spd-swatch-t1"></span>Tier 1 metadata</span>
+      <span class="spd-legend-item"><span class="spd-swatch spd-swatch-t2"></span>Tier 2 SKILL.md</span>
+      <span class="spd-legend-item"><span class="spd-swatch spd-swatch-t3"></span>Tier 3 on-demand / stdout</span>
+      <span class="spd-legend-item"><span class="spd-swatch spd-swatch-mono"></span>Monolith upfront</span>
+    </div>
+  </div>
+
+  {caption && <figcaption class="spd-caption">{caption}</figcaption>}
+</figure>
+
+<style>
+  .spd-figure {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  .spd-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .spd-kicker {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-accent);
+    line-height: 1.2;
+  }
+
+  .spd-title {
+    margin-top: 0.2rem;
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+
+  .spd-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+    width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-paper);
+    padding: 0.2rem;
+  }
+
+  @media (min-width: 520px) {
+    .spd-tabs {
+      display: inline-flex;
+      width: auto;
+      align-self: flex-start;
+    }
+  }
+
+  .spd-tab {
+    cursor: pointer;
+    border: 0;
+    border-radius: 0.35rem;
+    background: transparent;
+    padding: 0.35rem 0.65rem;
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--color-muted);
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .spd-tab:hover {
+    color: var(--color-ink);
+  }
+
+  .spd-tab.is-active {
+    background-color: var(--color-surface);
+    color: var(--color-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+
+  .spd-tab:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .spd-prompt-bar {
+    margin-top: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-paper);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  @media (min-width: 560px) {
+    .spd-prompt-bar {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.25rem 0.6rem;
+    }
+  }
+
+  .spd-prompt-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+  }
+
+  .spd-prompt-quote {
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+
+  .spd-prompt-outcome {
+    font-size: 0.74rem;
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  @media (min-width: 560px) {
+    .spd-prompt-outcome {
+      margin-left: auto;
+    }
+  }
+
+  .spd-stack {
+    margin-top: 0.9rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .spd-tier {
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-paper);
+    padding: 0.75rem 0.85rem;
+    transition: border-color 180ms ease, background-color 180ms ease, opacity 180ms ease;
+  }
+
+  .spd-tier.is-active {
+    border-color: #99f6e4;
+    background-color: var(--color-accent-soft);
+  }
+
+  .spd-tier.is-muted {
+    border-style: dashed;
+    border-color: var(--color-border);
+    background-color: var(--color-paper);
+    opacity: 0.68;
+  }
+
+  .spd-tier-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .spd-tier-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .spd-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.12rem 0.48rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+  }
+
+  .spd-badge-t1 {
+    background-color: #115e59;
+    color: #ffffff;
+  }
+
+  .spd-badge-t2 {
+    background-color: #0d9488;
+    color: #ffffff;
+  }
+
+  .spd-badge-t3 {
+    background-color: #ccfbf1;
+    color: #115e59;
+  }
+
+  .spd-tier.is-muted .spd-badge {
+    background-color: #e5e7eb;
+    color: #4b5563;
+  }
+
+  .spd-tier-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .spd-mono-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    color: var(--color-muted);
+  }
+
+  .spd-tier-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .spd-status {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--color-accent);
+  }
+
+  .spd-tier.is-muted .spd-status {
+    color: var(--color-muted);
+  }
+
+  .spd-tokens {
+    border-radius: 0.35rem;
+    border: 1px solid rgba(15, 118, 110, 0.2);
+    background-color: var(--color-surface);
+    padding: 0.1rem 0.45rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .spd-tier.is-muted .spd-tokens {
+    border-color: var(--color-border);
+    color: var(--color-muted);
+  }
+
+  .spd-tier-desc {
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #374151;
+  }
+
+  .spd-inline-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    background-color: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    padding: 0.04rem 0.28rem;
+    color: var(--color-ink);
+  }
+
+  .spd-chips {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .spd-chip {
+    border-radius: 0.35rem;
+    border: 1px solid rgba(15, 118, 110, 0.18);
+    background-color: rgba(255, 255, 255, 0.85);
+    padding: 0.15rem 0.48rem;
+    font-size: 0.72rem;
+    color: #374151;
+  }
+
+  .spd-tier.is-muted .spd-chip {
+    border-color: var(--color-border);
+    background-color: var(--color-surface);
+    color: var(--color-muted);
+  }
+
+  .spd-connector {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.85rem;
+    font-size: 0.72rem;
+    color: var(--color-accent);
+    transition: color 180ms ease, opacity 180ms ease;
+  }
+
+  .spd-connector.is-muted {
+    color: var(--color-muted);
+    opacity: 0.75;
+  }
+
+  .spd-subgrid {
+    margin-top: 0.55rem;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 520px) {
+    .spd-subgrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .spd-subcard-wide {
+      grid-column: span 2 / span 2;
+    }
+  }
+
+  .spd-subcard-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .spd-subcard-header .spd-subcard-title {
+    margin-bottom: 0;
+  }
+
+  .spd-subcard-note-inline {
+    font-size: 0.68rem;
+    color: var(--color-muted);
+  }
+
+  .spd-file-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.15rem 1.25rem;
+  }
+
+  @media (min-width: 520px) {
+    .spd-file-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .spd-subcard {
+    border-radius: 0.5rem;
+    border: 1px solid rgba(15, 118, 110, 0.2);
+    background-color: var(--color-surface);
+    padding: 0.55rem 0.65rem;
+    transition: border-color 180ms ease, opacity 180ms ease;
+  }
+
+  .spd-subcard.is-muted {
+    border-style: dashed;
+    border-color: var(--color-border);
+    opacity: 0.7;
+  }
+
+  .spd-subcard-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .spd-file-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.71rem;
+    line-height: 1.35;
+    padding: 0.14rem 0;
+  }
+
+  .spd-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+    background-color: var(--color-accent);
+  }
+
+  .spd-file-row.is-skipped .spd-dot {
+    background-color: transparent;
+    border: 1.5px solid #9ca3af;
+  }
+
+  .spd-file-name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    color: var(--color-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .spd-file-row.is-skipped .spd-file-name {
+    color: var(--color-muted);
+    text-decoration: line-through;
+    text-decoration-color: #d1d5db;
+  }
+
+  .spd-file-tok {
+    margin-left: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    color: var(--color-accent);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .spd-file-row.is-skipped .spd-file-tok {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+
+  .spd-subcard-note {
+    margin-top: 0.25rem;
+    font-size: 0.68rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+  }
+
+  .spd-chart-section {
+    margin-top: 1.15rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: 1rem;
+  }
+
+  .spd-chart-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .spd-chart-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .spd-savings-pill {
+    border-radius: 9999px;
+    background-color: var(--color-accent-soft);
+    border: 1px solid #99f6e4;
+    padding: 0.14rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .spd-chart-mount {
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .spd-legend {
+    margin-top: 0.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    font-size: 0.71rem;
+    color: var(--color-muted);
+  }
+
+  .spd-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .spd-swatch {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 0.15rem;
+    display: inline-block;
+  }
+
+  .spd-swatch-t1 {
+    background-color: #115e59;
+  }
+
+  .spd-swatch-t2 {
+    background-color: #0d9488;
+  }
+
+  .spd-swatch-t3 {
+    background-color: #5eead4;
+    border: 1px solid #2dd4bf;
+  }
+
+  .spd-swatch-mono {
+    background-color: #cbd5e1;
+  }
+
+  .spd-caption {
+    margin-top: 0.85rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+</style>
+
+<script>
+  import * as d3 from 'd3';
+
+  type ScenarioKey = 'unrelated' | 'standard' | 'edge';
+
+  interface ScenarioConfig {
+    prompt: string;
+    outcome: string;
+    t1: number;
+    t2: number;
+    t3: number;
+    t1Status: string;
+    t2Status: string;
+    t3Status: string;
+    c1Active: boolean;
+    c1Label: string;
+    c2Active: boolean;
+    c2Label: string;
+    files: {
+      rubric: number;
+      escalation: number;
+      script: number;
+      template: number;
+    };
+  }
+
+  const MONOLITH_TOKENS = 20000;
+
+  const SCENARIOS: Record<ScenarioKey, ScenarioConfig> = {
+    unrelated: {
+      prompt: '“Reply to Sarah’s email about Thursday’s lunch.”',
+      outcome: 'Negative boundary holds · body & folders stay unloaded',
+      t1: 80,
+      t2: 0,
+      t3: 0,
+      t1Status: 'Checked · not triggered',
+      t2Status: 'Skipped (0 lines read)',
+      t3Status: '0 of 4 loaded',
+      c1Active: false,
+      c1Label: 'No trigger match — stop here',
+      c2Active: false,
+      c2Label: 'Sibling folders untouched',
+      files: {
+        rubric: 0,
+        escalation: 0,
+        script: 0,
+        template: 0,
+      },
+    },
+    standard: {
+      prompt: '“Give me my morning briefing.”',
+      outcome: 'Skill triggered · conditional playbook skipped',
+      t1: 80,
+      t2: 2200,
+      t3: 2120,
+      t1Status: 'Always loaded · matched',
+      t2Status: 'Loaded on trigger',
+      t3Status: '3 of 4 loaded',
+      c1Active: true,
+      c1Label: 'Trigger matched → load skill body',
+      c2Active: true,
+      c2Label: 'Step demands resource → fetch selectively',
+      files: {
+        rubric: 1100,
+        escalation: 0,
+        script: 650,
+        template: 370,
+      },
+    },
+    edge: {
+      prompt: '“Morning briefing — P0 outage + board review today.”',
+      outcome: 'Conditional branch fired · exec/P0 playbook loaded',
+      t1: 80,
+      t2: 2200,
+      t3: 3920,
+      t1Status: 'Always loaded · matched',
+      t2Status: 'Loaded on trigger',
+      t3Status: '4 of 4 loaded',
+      c1Active: true,
+      c1Label: 'Trigger matched → load skill body',
+      c2Active: true,
+      c2Label: 'P0/board detected → load conditional playbook too',
+      files: {
+        rubric: 1100,
+        escalation: 1800,
+        script: 650,
+        template: 370,
+      },
+    },
+  };
+
+  function formatTok(n: number): string {
+    if (n === 0) return '0 tok';
+    return `~${n.toLocaleString('en-US')} tok`;
+  }
+
+  function formatSavings(total: number): string {
+    const pct = ((MONOLITH_TOKENS - total) / MONOLITH_TOKENS) * 100;
+    const formatted = pct >= 99 ? pct.toFixed(1) : Math.round(pct).toString();
+    return `−${formatted}% tokens vs. monolith`;
+  }
+
+  document
+    .querySelectorAll<HTMLElement>('[data-skill-progressive-disclosure]')
+    .forEach((root) => {
+      if (root.dataset.initialized === 'true') return;
+      root.dataset.initialized = 'true';
+
+      const chartMount = root.querySelector<HTMLElement>('[data-d3-budget]');
+      if (!chartMount) return;
+
+      // D3 Horizontal Stacked Comparison Bar Chart
+      const width = 560;
+      const height = 104;
+      const margin = { top: 6, right: 116, bottom: 22, left: 116 };
+      const innerWidth = width - margin.left - margin.right;
+      const innerHeight = height - margin.top - margin.bottom;
+
+      const svg = d3
+        .select(chartMount)
+        .append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('class', 'block h-auto w-full')
+        .attr('role', 'img')
+        .attr(
+          'aria-label',
+          'Comparison of context tokens loaded by a 2,000-line monolithic prompt versus a three-tier Agent Skill'
+        );
+
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const x = d3.scaleLinear().domain([0, MONOLITH_TOKENS]).range([0, innerWidth]);
+      const y = d3
+        .scaleBand<string>()
+        .domain(['Monolith', '3-Tier Skill'])
+        .range([0, innerHeight])
+        .padding(0.32);
+
+      // Subtle vertical gridlines & axis labels
+      const ticks = [0, 5000, 10000, 15000, 20000];
+      g.selectAll('line.grid')
+        .data(ticks)
+        .enter()
+        .append('line')
+        .attr('class', 'grid')
+        .attr('x1', (d) => x(d))
+        .attr('x2', (d) => x(d))
+        .attr('y1', 0)
+        .attr('y2', innerHeight)
+        .attr('stroke', (d) => (d === 0 ? '#d1d5db' : '#f1f5f9'))
+        .attr('stroke-width', 1);
+
+      g.selectAll('text.tick-label')
+        .data(ticks)
+        .enter()
+        .append('text')
+        .attr('class', 'tick-label')
+        .attr('x', (d) => x(d))
+        .attr('y', innerHeight + 15)
+        .attr('text-anchor', (d) => (d === 0 ? 'start' : d === MONOLITH_TOKENS ? 'end' : 'middle'))
+        .attr('fill', '#6b7280')
+        .style('font-size', '10.5px')
+        .text((d) => (d === 0 ? '0' : `${d / 1000}k`));
+
+      // Row backgrounds
+      ['Monolith', '3-Tier Skill'].forEach((label) => {
+        g.append('rect')
+          .attr('x', 0)
+          .attr('y', y(label) ?? 0)
+          .attr('width', innerWidth)
+          .attr('height', y.bandwidth())
+          .attr('rx', 4)
+          .attr('fill', '#faf9f6');
+
+        g.append('text')
+          .attr('x', -10)
+          .attr('y', (y(label) ?? 0) + y.bandwidth() / 2)
+          .attr('dy', '0.35em')
+          .attr('text-anchor', 'end')
+          .attr('fill', label === '3-Tier Skill' ? '#1f2937' : '#6b7280')
+          .style('font-size', '12px')
+          .style('font-weight', label === '3-Tier Skill' ? '600' : '500')
+          .text(label === 'Monolith' ? '2k-line Monolith' : '3-Tier Skill');
+      });
+
+      // Monolith static bar
+      const monoY = y('Monolith') ?? 0;
+      g.append('rect')
+        .attr('x', 0)
+        .attr('y', monoY)
+        .attr('width', x(MONOLITH_TOKENS))
+        .attr('height', y.bandwidth())
+        .attr('rx', 4)
+        .attr('fill', '#cbd5e1');
+
+      g.append('text')
+        .attr('x', x(MONOLITH_TOKENS) + 8)
+        .attr('y', monoY + y.bandwidth() / 2)
+        .attr('dy', '0.35em')
+        .attr('fill', '#6b7280')
+        .style('font-size', '11.5px')
+        .text('~20,000 tok');
+
+      // Skill stacked bar segments
+      const skillY = y('3-Tier Skill') ?? 0;
+      const barH = y.bandwidth();
+
+      const segT1 = g
+        .append('rect')
+        .attr('y', skillY)
+        .attr('height', barH)
+        .attr('rx', 3)
+        .attr('fill', '#115e59');
+
+      const segT2 = g
+        .append('rect')
+        .attr('y', skillY)
+        .attr('height', barH)
+        .attr('rx', 2)
+        .attr('fill', '#0d9488');
+
+      const segT3 = g
+        .append('rect')
+        .attr('y', skillY)
+        .attr('height', barH)
+        .attr('rx', 3)
+        .attr('fill', '#5eead4');
+
+      const skillValueLabel = g
+        .append('text')
+        .attr('y', skillY + barH / 2)
+        .attr('dy', '0.35em')
+        .attr('fill', '#0f766e')
+        .style('font-size', '11.5px')
+        .style('font-weight', '600');
+
+      const buttons = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('[data-scenario-btn]')
+      );
+
+      function updateFileRow(key: keyof ScenarioConfig['files'], tokens: number) {
+        const row = root.querySelector<HTMLElement>(`[data-file="${key}"]`);
+        const tokEl = root.querySelector<HTMLElement>(`[data-file-tok="${key}"]`);
+        if (!row || !tokEl) return;
+
+        const loaded = tokens > 0;
+        row.classList.toggle('is-loaded', loaded);
+        row.classList.toggle('is-skipped', !loaded);
+        if (key === 'script') {
+          tokEl.textContent = loaded ? `${tokens}*` : '0';
+        } else {
+          tokEl.textContent = loaded ? tokens.toLocaleString('en-US') : '0';
+        }
+      }
+
+      function renderScenario(key: ScenarioKey, animate: boolean) {
+        const cfg = SCENARIOS[key];
+        const total = cfg.t1 + cfg.t2 + cfg.t3;
+
+        // Tabs
+        buttons.forEach((btn) => {
+          const active = btn.dataset.scenarioBtn === key;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+
+        // Prompt bar
+        const promptEl = root.querySelector<HTMLElement>('[data-prompt-text]');
+        const outcomeEl = root.querySelector<HTMLElement>('[data-prompt-outcome]');
+        if (promptEl) promptEl.textContent = cfg.prompt;
+        if (outcomeEl) outcomeEl.textContent = cfg.outcome;
+
+        // Tier states & labels
+        const t1El = root.querySelector<HTMLElement>('[data-tier="t1"]');
+        const t2El = root.querySelector<HTMLElement>('[data-tier="t2"]');
+        const t3El = root.querySelector<HTMLElement>('[data-tier="t3"]');
+
+        t1El?.classList.add('is-active');
+        t1El?.classList.remove('is-muted');
+
+        t2El?.classList.toggle('is-active', cfg.t2 > 0);
+        t2El?.classList.toggle('is-muted', cfg.t2 === 0);
+
+        t3El?.classList.toggle('is-active', cfg.t3 > 0);
+        t3El?.classList.toggle('is-muted', cfg.t3 === 0);
+
+        const setText = (sel: string, text: string) => {
+          const el = root.querySelector<HTMLElement>(sel);
+          if (el) el.textContent = text;
+        };
+
+        setText('[data-status="t1"]', cfg.t1Status);
+        setText('[data-status="t2"]', cfg.t2Status);
+        setText('[data-status="t3"]', cfg.t3Status);
+        setText('[data-tokens="t1"]', formatTok(cfg.t1));
+        setText('[data-tokens="t2"]', formatTok(cfg.t2));
+        setText('[data-tokens="t3"]', formatTok(cfg.t3));
+
+        // Connectors
+        const c1 = root.querySelector<HTMLElement>('[data-connector="c1"]');
+        const c2 = root.querySelector<HTMLElement>('[data-connector="c2"]');
+        c1?.classList.toggle('is-active', cfg.c1Active);
+        c1?.classList.toggle('is-muted', !cfg.c1Active);
+        c2?.classList.toggle('is-active', cfg.c2Active);
+        c2?.classList.toggle('is-muted', !cfg.c2Active);
+        setText('[data-connector-label="c1"]', cfg.c1Label);
+        setText('[data-connector-label="c2"]', cfg.c2Label);
+
+        // Tier 3 subcards & files
+        updateFileRow('rubric', cfg.files.rubric);
+        updateFileRow('escalation', cfg.files.escalation);
+        updateFileRow('script', cfg.files.script);
+        updateFileRow('template', cfg.files.template);
+
+        const refCard = root.querySelector<HTMLElement>('[data-resource="references"]');
+        const scriptCard = root.querySelector<HTMLElement>('[data-resource="scripts"]');
+        const assetCard = root.querySelector<HTMLElement>('[data-resource="assets"]');
+        refCard?.classList.toggle('is-muted', cfg.files.rubric + cfg.files.escalation === 0);
+        scriptCard?.classList.toggle('is-muted', cfg.files.script === 0);
+        assetCard?.classList.toggle('is-muted', cfg.files.template === 0);
+
+        setText('[data-savings-pill]', formatSavings(total));
+
+        // Update D3 stacked bar
+        const w1 = Math.max(cfg.t1 > 0 ? 4 : 0, x(cfg.t1));
+        const x2 = w1;
+        const w2 = cfg.t2 > 0 ? Math.max(4, x(cfg.t1 + cfg.t2) - x2) : 0;
+        const x3 = x2 + w2;
+        const w3 = cfg.t3 > 0 ? Math.max(4, x(total) - x3) : 0;
+        const endX = x3 + w3;
+
+        const dur = animate ? 320 : 0;
+
+        segT1.transition().duration(dur).attr('x', 0).attr('width', w1);
+        segT2.transition().duration(dur).attr('x', x2).attr('width', w2);
+        segT3.transition().duration(dur).attr('x', x3).attr('width', w3);
+
+        skillValueLabel
+          .transition()
+          .duration(dur)
+          .attr('x', endX + 8)
+          .text(`~${total.toLocaleString('en-US')} tok`);
+      }
+
+      buttons.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          const scenario = btn.dataset.scenarioBtn as ScenarioKey;
+          renderScenario(scenario, true);
+        });
+
+        btn.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          event.preventDefault();
+          const nextIdx =
+            event.key === 'ArrowRight'
+              ? (idx + 1) % buttons.length
+              : (idx - 1 + buttons.length) % buttons.length;
+          const nextBtn = buttons[nextIdx];
+          nextBtn.focus();
+          renderScenario(nextBtn.dataset.scenarioBtn as ScenarioKey, true);
+        });
+      });
+
+      renderScenario('standard', false);
+    });
+</script>

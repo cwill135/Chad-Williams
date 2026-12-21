@@ -4,6 +4,8 @@ date: 2026-12-17
 takeaway: Treat SKILL.md like a lightweight router under 500 lines, push heavy lifting into on-demand folders, and turn repeatable work into fast, reliable agent workflows.
 ---
 
+import SkillProgressiveDisclosure from '../../components/SkillProgressiveDisclosure.astro';
+
 If you give an AI agent a 2,000-line instruction manual upfront, two things happen: you burn through your context window before doing any real work, and the model starts ignoring the rules buried in the middle.
 
 That’s why the major AI coding platforms—Anthropic, OpenAI, Google, Cursor, and GitHub Copilot—have mostly converged on the same open standard: **Agent Skills** (`<skill-name>/SKILL.md`). Instead of treating a skill file like a massive monolith, the goal is to treat `SKILL.md` like a lightweight **router and decision tree**. You keep it short (generally under ~500 lines) and push the heavy lifting into sibling folders that only load when the agent actually needs them.
@@ -19,6 +21,8 @@ Across Anthropic, OpenAI Codex, Google Antigravity/Gemini CLI, Cursor, and GitHu
 - **Keep `SKILL.md` under ~500 lines (~5,000 tokens):** Treat the main file as a table of contents. If a chunk of instructions is bulky or only applies to an edge case, move it out.
 - **Offload brittle work to `scripts/`:** If a task involves fragile parsing, strict validation, or repetitive CLI steps, don't ask the LLM to improvise it every time. Wrap that deterministic logic in a small Python, Bash, or Node script that returns clean output.
 - **Separate skills from always-on rules:** Universal repo facts (build commands, strict style bans) belong in your always-on files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`). Repeatable, multi-step procedures belong in skills.
+
+<SkillProgressiveDisclosure />
 
 ## How to Factor a Skill in Practice
 

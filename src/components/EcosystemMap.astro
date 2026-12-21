@@ -1,0 +1,305 @@
+---
+interface Props {
+  mode?: 'developer' | 'stakeholder';
+  caption?: string;
+}
+
+const { mode = 'developer', caption } = Astro.props;
+
+const dev = mode === 'developer';
+
+const cases = [
+  {
+    id: 'personal',
+    tab: 'Personal habit',
+    question: 'I want the AI to always follow my own preferences, in every project.',
+    mechanism: dev ? 'Personal CLAUDE.md' : 'Your Own Notes',
+    loads: dev ? 'Every session, in every repo' : 'Read every morning, on every job',
+    example: dev
+      ? '“Explain trade-offs before changing code. Keep answers short.”'
+      : 'Your personal working style, carried to every project you touch.',
+  },
+  {
+    id: 'rule',
+    tab: 'Always-on rule',
+    question: 'Every task in this project must follow the same facts and rules.',
+    mechanism: dev ? 'Repo CLAUDE.md / AGENTS.md' : 'Employee Handbook',
+    loads: dev ? 'At session start, always in context' : 'Everyone reads it on day one, every day',
+    example: dev
+      ? '“Build with `npm run build`. Never edit `dist/`. TypeScript strict.”'
+      : 'Brand voice, approved tools, “we never email customers on Fridays.”',
+  },
+  {
+    id: 'workflow',
+    tab: 'Repeatable workflow',
+    question: 'A multi-step procedure I only need for certain tasks.',
+    mechanism: dev ? 'Skill (SKILL.md)' : 'Playbook',
+    loads: dev ? 'Short description at start; full body only when triggered' : 'Pulled off the shelf only when the situation calls for it',
+    example: dev
+      ? '“Release checklist: changelog, version bump, tag, smoke test.”'
+      : 'The step-by-step runbook for handling a refund escalation.',
+  },
+  {
+    id: 'guardrail',
+    tab: 'Deterministic guardrail',
+    question: 'This must happen (or be blocked) every single time, no exceptions.',
+    mechanism: dev ? 'Hook' : 'Compliance Gate',
+    loads: dev ? 'On lifecycle events, as code outside the model' : 'Automatic checkpoint; nobody can skip it',
+    example: dev
+      ? '“Run the formatter after each edit. Block writes to `.env`.”'
+      : 'Legal sign-off is enforced before anything ships, regardless of mood.',
+  },
+  {
+    id: 'tool',
+    tab: 'Connect external tool',
+    question: 'The AI needs live data or actions in another system.',
+    mechanism: dev ? 'MCP server' : 'Software Integration',
+    loads: dev ? 'Tools available all session; schemas cost some context' : 'A standing connection to the CRM, tickets, or database',
+    example: dev
+      ? '“Query Postgres, read Jira tickets, open a GitHub PR.”'
+      : 'Let the AI look up a deal in Salesforce instead of guessing.',
+  },
+  {
+    id: 'bundle',
+    tab: 'Share a bundle',
+    question: 'I want my team to install the whole setup in one step.',
+    mechanism: dev ? 'Plugin' : 'Starter Kit',
+    loads: dev ? 'When installed; brings its skills, hooks, and MCP servers along' : 'Handed to every new hire, ready to use',
+    example: dev
+      ? '“Security-review plugin: 3 skills + a pre-commit hook + a scanner MCP.”'
+      : 'The onboarding kit that packages handbook, playbooks, and tools.',
+  },
+] as const;
+
+const defaultCaption = dev
+  ? 'Pick a need; the matching mechanism lights up with when it loads and a one-line example.'
+  : 'Pick a business need; see which piece of the AI setup answers it, in plain English.';
+---
+
+<figure class="eco-figure my-8 rounded-xl border border-border bg-surface p-5 sm:p-6" data-eco data-mode={mode}>
+  <div class="eco-kicker">Interactive Picker</div>
+  <div class="eco-title">
+    {dev ? 'Which AI Configuration Mechanism Do I Need?' : 'Which Piece of the AI Setup Answers My Need?'}
+  </div>
+
+  <div class="eco-tabs" role="tablist" aria-label="Use case">
+    {
+      cases.map((c, i) => (
+        <button
+          type="button"
+          role="tab"
+          class:list={['eco-tab', { 'is-active': i === 0 }]}
+          data-case-btn={c.id}
+          aria-selected={i === 0 ? 'true' : 'false'}
+        >
+          {c.tab}
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="eco-detail" aria-live="polite">
+    <p class="eco-question" data-out="question">{cases[0].question}</p>
+    <div class="eco-answer">
+      <span class="eco-label">Use</span>
+      <span class="eco-mechanism" data-out="mechanism">{cases[0].mechanism}</span>
+    </div>
+    <dl class="eco-rows">
+      <div>
+        <dt>When it loads</dt>
+        <dd data-out="loads">{cases[0].loads}</dd>
+      </div>
+      <div>
+        <dt>Example</dt>
+        <dd data-out="example">{cases[0].example}</dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="eco-chips" aria-hidden="true">
+    {
+      cases.map((c, i) => (
+        <span class:list={['eco-chip', { 'is-active': i === 0 }]} data-chip={c.id}>
+          {c.mechanism}
+        </span>
+      ))
+    }
+  </div>
+
+  <figcaption class="eco-caption">{caption ?? defaultCaption}</figcaption>
+
+  <script type="application/json" data-cases set:html={JSON.stringify(cases)} />
+</figure>
+
+<style>
+  .eco-figure {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  .eco-kicker {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-accent);
+  }
+  .eco-title {
+    margin-top: 0.2rem;
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .eco-tabs {
+    margin-top: 0.85rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.2rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-paper);
+    padding: 0.2rem;
+  }
+  @media (min-width: 640px) {
+    .eco-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .eco-tab {
+    cursor: pointer;
+    border: 0;
+    border-radius: 0.35rem;
+    background: transparent;
+    padding: 0.4rem 0.5rem;
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--color-muted);
+    text-align: center;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .eco-tab:hover {
+    color: var(--color-ink);
+  }
+  .eco-tab.is-active {
+    background: var(--color-surface);
+    color: var(--color-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  .eco-tab:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  .eco-detail {
+    margin-top: 0.9rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-accent);
+    background: var(--color-accent-soft);
+    padding: 0.9rem 1rem;
+  }
+  .eco-question {
+    margin: 0;
+    font-size: 0.85rem;
+    font-style: italic;
+    color: var(--color-muted);
+    line-height: 1.4;
+  }
+  .eco-answer {
+    margin-top: 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .eco-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+  }
+  .eco-mechanism {
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--color-accent);
+  }
+  .eco-rows {
+    margin: 0.7rem 0 0;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+  .eco-rows dt {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+  }
+  .eco-rows dd {
+    margin: 0.1rem 0 0;
+    color: var(--color-ink);
+  }
+  .eco-chips {
+    margin-top: 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .eco-chip {
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: var(--color-paper);
+    padding: 0.2rem 0.6rem;
+    font-size: 0.7rem;
+    color: var(--color-muted);
+    opacity: 0.7;
+    transition: all 180ms ease;
+  }
+  .eco-chip.is-active {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 600;
+    opacity: 1;
+  }
+  .eco-caption {
+    margin-top: 0.8rem;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    line-height: 1.4;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-eco]').forEach((root) => {
+    const dataEl = root.querySelector('script[data-cases]');
+    if (!dataEl) return;
+    const cases: Array<Record<string, string>> = JSON.parse(dataEl.textContent || '[]');
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+
+    const select = (id: string) => {
+      const c = byId[id];
+      if (!c) return;
+      root.querySelectorAll<HTMLElement>('[data-case-btn]').forEach((b) => {
+        const on = b.dataset.caseBtn === id;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      root.querySelectorAll<HTMLElement>('[data-chip]').forEach((chip) => {
+        chip.classList.toggle('is-active', chip.dataset.chip === id);
+      });
+      (['question', 'mechanism', 'loads', 'example'] as const).forEach((k) => {
+        const el = root.querySelector<HTMLElement>(`[data-out="${k}"]`);
+        if (el) el.textContent = c[k];
+      });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-case-btn]').forEach((b) => {
+      b.addEventListener('click', () => select(b.dataset.caseBtn!));
+    });
+  });
+</script>

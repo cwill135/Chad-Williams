@@ -1,0 +1,62 @@
+---
+title: "CLAUDE.md, Skills, Plugins, Hooks, and MCPs: Which One Should You Actually Use?"
+date: 2026-12-20
+takeaway: "Instructions are policy, skills are playbooks, hooks are guarantees, MCP is connectivity, and plugins are just the shipping box—pick by when the thing must load and whether it must be enforced."
+audience: developer
+---
+
+import EcosystemMap from '../../components/EcosystemMap.astro';
+
+Modern coding agents give you six overlapping ways to customize behavior. Pick the wrong one and you get one of two failures: a bloated context window that makes the model ignore half your rules, or a brittle setup where something that *must* happen only happens when the model feels like it.
+
+The good news: Anthropic, OpenAI, Google, Cursor, and GitHub Copilot have converged on the same basic layers, even if the filenames differ. The shortest mental model I know:
+
+> Instructions are **policy**. Skills are **knowledge**. MCP servers are **actions**. Hooks are **guarantees**. Plugins are the **distribution box**.
+
+## Two questions that sort everything
+
+1. **Does it need to be in context every time, or only sometimes?** Always-on costs tokens on every turn. On-demand costs almost nothing until used.
+2. **Can the model be trusted to follow it, or must it be enforced?** Text instructions are probabilistic. Code is not.
+
+<EcosystemMap mode="developer" />
+
+## The boundary rules
+
+| Mechanism | Loads | Context cost | Reach for it when |
+| :--- | :--- | :--- | :--- |
+| **Personal `CLAUDE.md`** (`~/.claude/`) | Every session, every repo | Always | Your own habits that should follow you everywhere |
+| **Repo `CLAUDE.md` / `AGENTS.md`** | Session start | Always | Facts every task in this repo needs: build commands, style bans |
+| **Skill** (`SKILL.md`) | Name and description at start; body when triggered | Low until used | A multi-step workflow you only need sometimes |
+| **Hook** | On lifecycle events (before or after a tool call, on stop) | About zero, since it runs outside the model | Something must happen every time: format, lint, block `.env` writes |
+| **MCP server** | Tools available all session | Medium, since tool schemas count | Live data or actions in an outside system: databases, GitHub, Jira |
+| **Plugin** | When installed | Whatever it bundles | Sharing a tested combination across repos or a team |
+
+## The mistakes I see most
+
+- **Putting procedures in `CLAUDE.md`.** A 50-step release process in an always-on file taxes every unrelated prompt. Move it into a skill. (I walk through how in [How to Structure an AI Skill](/writing/how-to-structure-an-ai-skill).)
+- **Using an instruction where you need a hook.** "Always run the formatter" is a request. A post-edit hook is a guarantee. If forgetting would hurt, don't rely on the model remembering.
+- **Reaching for MCP to deliver guidance.** MCP gives the agent hands, not judgment. If you only want it to follow a convention, write it down; don't build a server.
+- **Building a plugin too early.** A plugin adds nothing new; it packages skills, hooks, and MCP servers so others can install them. For one repo, loose files under `.claude/` are enough.
+- **Mixing personal and repo rules.** Your preferences belong in your personal file; project facts belong in the repo where the whole team gets them.
+
+## A rule of thumb
+
+Start at the top and stop at the first "yes":
+
+1. Must it happen every time, no exceptions? → **Hook**.
+2. Does the agent need to touch an outside system? → **MCP**.
+3. Is it a procedure needed only for certain tasks? → **Skill**.
+4. Is it a fact or rule every task needs? → **Repo instruction file**. Just for you? → **Personal file**.
+5. Do others need to install the whole combination? → wrap it in a **Plugin**.
+
+One caveat: hook support and event names differ by tool, so check your platform's docs before assuming parity.
+
+## Primary Sources
+
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — `CLAUDE.md`, skills, plugins, hooks.
+- [Agent Skills specification](https://agentskills.io) — portable `SKILL.md` format.
+- [AGENTS.md](https://agents.md) — vendor-neutral instruction file convention.
+- [OpenAI Codex Skills](https://developers.openai.com/codex/skills/) — skills and `AGENTS.md`.
+- [Google Antigravity Skills](https://antigravity.google/docs/skills) — skills and discovery.
+- [Model Context Protocol](https://modelcontextprotocol.io) — MCP specification.
+- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) and [Cursor rules](https://docs.cursor.com/context/rules) — scoped always-on rules.

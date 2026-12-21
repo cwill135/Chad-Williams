@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import '../styles/global.css';
 
 interface Props {
@@ -13,6 +14,7 @@ const {
 
 const year = new Date().getFullYear();
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const hasProjects = (await getCollection('projects')).length > 0;
 ---
 
 <!doctype html>
@@ -41,7 +43,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           Chad Williams
         </a>
         <nav aria-label="Primary" class="flex items-center gap-6 text-sm text-muted">
-          <a href={`${base}/#projects`} class="transition-colors hover:text-accent">Projects</a>
+          {hasProjects && (
+            <a href={`${base}/#projects`} class="transition-colors hover:text-accent">Projects</a>
+          )}
           <a href={`${base}/#writing`} class="transition-colors hover:text-accent">Writing</a>
           <a href={`${base}/#about`} class="transition-colors hover:text-accent">About</a>
         </nav>

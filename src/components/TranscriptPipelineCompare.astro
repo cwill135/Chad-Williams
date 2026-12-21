@@ -1,0 +1,148 @@
+---
+interface Props {
+  mode?: 'developer' | 'stakeholder';
+  caption?: string;
+}
+const { mode = 'developer', caption } = Astro.props;
+const dev = mode === 'developer';
+const TRANSCRIPT = 15000; // tokens in one call transcript
+const FACTS = 1000; // tokens in the shared extracted JSON
+---
+
+<figure
+  class="tpc my-8 rounded-xl border border-border bg-surface p-5 sm:p-6 not-prose"
+  data-tpc
+  data-transcript={TRANSCRIPT}
+  data-facts={FACTS}
+>
+  <div class="tpc-kicker">Interactive Comparison</div>
+  <div class="tpc-title">
+    {dev ? 'Same call, same questions: two pipeline designs' : 'One sales call, many teams: what the AI bill looks like'}
+  </div>
+
+  <div class="tpc-tabs" role="tablist" aria-label="Pipeline design">
+    <button type="button" role="tab" class="tpc-tab is-active" data-view-btn="separate" aria-selected="true">5 separate jobs</button>
+    <button type="button" role="tab" class="tpc-tab" data-view-btn="single" aria-selected="false">Single-pass extraction</button>
+  </div>
+
+  <label class="tpc-slider">
+    <span>Teams / jobs using this call: <strong data-n-label>5</strong></span>
+    <input type="range" min="1" max="10" value="5" step="1" data-n />
+  </label>
+
+  <div class="tpc-panel" data-view="separate">
+    <p class="tpc-panel-title">
+      {dev ? 'Every job ingests the full transcript.' : 'Every team points its own AI at the raw call.'}
+    </p>
+    <div class="tpc-flow" data-flow-separate></div>
+    <p class="tpc-note">Each job pays for the whole transcript again, and each produces its own slightly different reading of the call.</p>
+  </div>
+
+  <div class="tpc-panel" data-view="single" hidden>
+    <p class="tpc-panel-title">
+      {dev ? 'One extraction pass; consumers read the shared JSON.' : 'The call is read once. Everyone else reads the notes.'}
+    </p>
+    <div class="tpc-flow" data-flow-single></div>
+    <p class="tpc-note">One full read produces structured facts. Each downstream consumer reads a small record, and they all agree on what was said.</p>
+  </div>
+
+  <div class="tpc-readout">
+    <div>
+      <span class="tpc-label">Input tokens for this call</span>
+      <strong data-tokens>75,000</strong>
+    </div>
+    <div>
+      <span class="tpc-label">Cost multiplier vs. one read</span>
+      <strong data-mult>5.0×</strong>
+    </div>
+  </div>
+
+  <figcaption class="tpc-caption">
+    {caption ?? `Assumes a ${TRANSCRIPT.toLocaleString()}-token transcript and a ~${FACTS.toLocaleString()}-token extracted record. Illustrative numbers; your transcripts will differ.`}
+  </figcaption>
+</figure>
+
+<style>
+  .tpc { color: var(--color-ink); font-family: var(--font-sans); }
+  .tpc-kicker { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-accent); }
+  .tpc-title { margin-top: 0.2rem; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; line-height: 1.25; }
+  .tpc-tabs { margin-top: 0.85rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem; border-radius: 0.5rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.2rem; }
+  .tpc-tab { cursor: pointer; border: 0; border-radius: 0.35rem; background: transparent; padding: 0.4rem 0.5rem; font-family: var(--font-sans); font-size: 0.78rem; font-weight: 500; color: var(--color-muted); transition: background-color 150ms ease, color 150ms ease; }
+  .tpc-tab:hover { color: var(--color-ink); }
+  .tpc-tab.is-active { background: var(--color-surface); color: var(--color-accent); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+  .tpc-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .tpc-slider { margin-top: 0.9rem; display: grid; gap: 0.35rem; font-size: 0.8rem; color: var(--color-muted); }
+  .tpc-slider input { width: 100%; accent-color: var(--color-accent); }
+  .tpc-panel { margin-top: 0.9rem; }
+  .tpc-panel[hidden] { display: none; }
+  .tpc-panel-title { font-size: 0.9rem; font-weight: 500; }
+  .tpc-flow { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  .tpc-chip { border-radius: 0.4rem; padding: 0.25rem 0.5rem; font-size: 0.72rem; font-weight: 500; border: 1px solid var(--color-border); }
+  .tpc-chip.is-heavy { background: #fffbeb; border-color: #fcd34d; color: #b45309; }
+  .tpc-chip.is-light { background: var(--color-accent-soft); border-color: rgba(15, 118, 110, 0.25); color: var(--color-accent); }
+  .tpc-chip.is-source { background: var(--color-ink); border-color: var(--color-ink); color: #fff; }
+  .tpc-note { margin-top: 0.6rem; font-size: 0.8rem; line-height: 1.5; color: var(--color-muted); }
+  .tpc-readout { margin-top: 0.9rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; border-top: 1px solid var(--color-border); padding-top: 0.7rem; }
+  .tpc-label { display: block; font-size: 0.72rem; color: var(--color-muted); }
+  .tpc-readout strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .tpc-readout strong.is-warn { color: #b45309; }
+  .tpc-readout strong.is-accent { color: var(--color-accent); }
+  .tpc-caption { margin-top: 0.8rem; font-size: 0.75rem; color: var(--color-muted); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tpc]').forEach((root) => {
+    const T = Number(root.dataset.transcript);
+    const F = Number(root.dataset.facts);
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-view-btn]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-view]');
+    const slider = root.querySelector<HTMLInputElement>('[data-n]')!;
+    const nLabel = root.querySelector<HTMLElement>('[data-n-label]')!;
+    const tokens = root.querySelector<HTMLElement>('[data-tokens]')!;
+    const mult = root.querySelector<HTMLElement>('[data-mult]')!;
+    const sep = root.querySelector<HTMLElement>('[data-flow-separate]')!;
+    const single = root.querySelector<HTMLElement>('[data-flow-single]')!;
+    let view = 'separate';
+
+    const chip = (text: string, cls: string) => {
+      const s = document.createElement('span');
+      s.className = `tpc-chip ${cls}`;
+      s.textContent = text;
+      return s;
+    };
+
+    const render = () => {
+      const n = Number(slider.value);
+      nLabel.textContent = String(n);
+      sep.replaceChildren(
+        ...Array.from({ length: n }, (_, i) => chip(`Job ${i + 1}: reads ${T.toLocaleString()}`, 'is-heavy')),
+      );
+      single.replaceChildren(
+        chip(`Extract once: ${T.toLocaleString()}`, 'is-source'),
+        chip('→ shared JSON', 'is-light'),
+        ...Array.from({ length: n }, (_, i) => chip(`Consumer ${i + 1}: ${F.toLocaleString()}`, 'is-light')),
+      );
+      const total = view === 'separate' ? n * T : T + n * F;
+      tokens.textContent = total.toLocaleString();
+      const m = total / T;
+      mult.textContent = `${m.toFixed(1)}×`;
+      const warn = view === 'separate';
+      tokens.className = mult.className = warn ? 'is-warn' : 'is-accent';
+    };
+
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        view = btn.dataset.viewBtn!;
+        btns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach((p) => { p.hidden = p.dataset.view !== view; });
+        render();
+      });
+    });
+    slider.addEventListener('input', render);
+    render();
+  });
+</script>

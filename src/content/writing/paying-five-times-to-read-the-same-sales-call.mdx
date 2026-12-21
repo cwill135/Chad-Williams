@@ -1,0 +1,55 @@
+---
+title: "Why Your Company Is Paying Five Times to Read the Same Sales Call"
+date: 2026-12-21
+takeaway: "When five teams point five AI jobs at one transcript, you get five times the cost and five slightly different answers. Read it once and share the result."
+audience: stakeholder
+---
+
+import TranscriptPipelineCompare from '../../components/TranscriptPipelineCompare.astro';
+
+A 45-minute customer call turns into a lot of text, often well over ten thousand words. Now picture what happens inside a company that's excited about AI.
+
+Sales builds an AI job to pull out objections. Customer success builds one to flag churn risk. Product builds one to collect feature requests. RevOps builds one to update forecast fields. Each team is doing something sensible. Each one points its own AI at the same transcript.
+
+Nobody planned to buy the same book five times. It happens anyway, because each team solves its own problem.
+
+## You pay by the word, every time
+
+AI usage is billed by how much text the model reads and writes. Reading a long transcript is the expensive part. Five jobs reading one transcript means five full reads, and the bill scales with the number of teams, not the number of calls.
+
+The part that gets less attention is that you also don't get five times the insight. You get five separate interpretations. Sales hears "pricing concern" where CS hears "budget freeze." Product logs a feature request that sales never saw. When leadership asks "what did customers say this quarter?", the answers don't line up, because they were never produced from the same reading.
+
+So you pay more and trust the result less.
+
+## Read it once
+
+The fix isn't a cheaper model or a stricter budget. It's changing the shape of the workflow.
+
+1. **One job reads the full call.** It pulls out a fixed set of facts: objections, requests, competitors mentioned, sentiment, risks, next steps, with a supporting quote for each.
+2. **The facts get saved** next to the call.
+3. **Every team works from the saved facts.** They're a fraction of the size of the transcript, so reusing them is cheap.
+
+Try it with your own numbers. Slide the number of teams and flip between the two designs:
+
+<TranscriptPipelineCompare mode="stakeholder" />
+
+With five teams, the separate-jobs design reads the call five times. The shared design reads it once, then hands out a short record. Add a sixth team and the separate design gets a whole new bill. The shared one barely notices.
+
+## What you also get
+
+- **One version of the truth.** Everyone is looking at the same extracted facts, so meetings stop starting with "which numbers are right?"
+- **New consumers are almost free.** When finance wants a view next quarter, they read the saved facts instead of re-processing every call.
+- **An audit trail.** Each fact points to a quote, so anyone can check it.
+
+## The honest trade-off
+
+The shared facts are only as good as the questions you put into the first pass. If someone later needs something the extraction didn't capture, you go back to the transcript for that one question. That's fine. It's the exception, not the default. Spend your effort on getting the shared record right, and revise it when teams tell you what's missing.
+
+## Questions to ask your team
+
+- How many separate AI jobs read each customer call today?
+- If the answer is more than one, could they share a single extraction?
+- Does each insight point back to the exact moment in the call?
+- Who owns the shared record, and how do other teams request changes to it?
+
+If nobody can answer the first question, that's your first finding. For the technical side of the fix, my developer-focused post on [token-efficient transcript pipelines](/writing/token-efficient-transcript-pipelines) covers how to build it. For the budget case, see [Read Once, Extract Many](/writing/read-once-extract-many-ai-roi).

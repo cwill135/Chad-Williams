@@ -1,0 +1,62 @@
+---
+title: "The RollerCoaster Tycoon Effect: Turning Sales & CS Calls Into Live Customer Feedback"
+date: 2026-12-21
+takeaway: "Your calls already contain the customer thought bubbles. AI can surface them, but only if you decide what to look for first."
+audience: stakeholder
+---
+
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+If you ever played *RollerCoaster Tycoon*, you remember the guests. Every one of them walked around with a thought bubble: "The food is too expensive." "I'm hungry." "This ride is too intense." You didn't need a survey. You looked at the bubbles, saw a pattern, and fixed the park.
+
+Your company has the same thing. It's just buried in call recordings.
+
+## The park you can't see
+
+Sales and customer success teams talk to customers all day. Those conversations hold the real reasons deals stall, why customers hesitate to renew, and which missing feature keeps coming up. In the game, those are thought bubbles. In real life, they're 45 minutes of audio that one person half-remembers and summarizes in two lines of CRM notes.
+
+By the time a pattern reaches product or leadership, it has passed through several people's memories. Most of the detail is gone.
+
+AI can read every one of those calls. That's the opportunity. But it's easy to get this wrong, because "summarize this call" is not the same as "show me the thought bubbles."
+
+## A summary isn't a thought bubble
+
+A generic summary tells you what the call was about. A thought bubble tells you what the customer *felt* and what they'd change. They're different outputs, and AI only produces the second one if you ask for it by name.
+
+The useful questions look like the game's bubbles:
+
+- **Price:** "Did the customer push back on cost? What did they compare us to?"
+- **Missing features:** "What did they ask for that we don't do?"
+- **Friction:** "Where did they get confused, frustrated, or stuck?"
+- **Competitors:** "Who else did they mention, and why?"
+- **Risk:** "Did anything sound like a customer who might leave?"
+
+Each answer should point back to the exact moment in the call. A bubble you can't trace to a real guest is just a guess.
+
+<StepFlow
+  kicker="From raw call to park fix"
+  steps={[
+    { title: 'Raw call', note: '45 minutes of audio, transcribed.' },
+    { title: 'Guest thought bubbles', note: 'Price, missing features, friction, competitors, risk, each tied to a quote.' },
+    { title: 'Roll up across calls', note: 'Which bubbles show up again and again?' },
+    { title: 'Park fixes', note: 'Product, CS, and sales actions with an owner.' },
+  ]}
+  caption="The value is in the roll-up: one bubble is an anecdote, thirty is a roadmap item."
+/>
+
+## What changes when you do this well
+
+Once the thought bubbles are structured, you can count them. "Customers keep asking for X" becomes "X came up in 23 of the last 80 calls, mostly in mid-market deals." That's a conversation product and leadership can act on, instead of one more loud anecdote from the last person who spoke.
+
+It also changes who benefits. Sales sees why deals are lost. CS sees which accounts are drifting. Product sees demand with evidence attached. Everyone is reading the same park, not their own version of it.
+
+## What to do first
+
+1. **Decide your five or six bubbles.** Pick the questions that would change a decision. Don't start with "summarize."
+2. **Require evidence.** Every bubble should come with a quote and a timestamp, so someone can check it.
+3. **Count across calls, not within one.** The pattern is the product.
+4. **Give each pattern an owner.** A thought bubble nobody acts on is just a nicer-looking report.
+
+There's a cost angle too. If every team runs its own AI over the same calls, you pay to read each call several times and get several slightly different answers. I wrote about that in [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).
+
+The calls are already happening. The guests are already talking. The only question is whether anyone is reading the bubbles.

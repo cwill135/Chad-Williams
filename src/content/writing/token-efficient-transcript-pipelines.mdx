@@ -1,0 +1,84 @@
+---
+title: "Token-Efficient Transcript Pipelines: Stop Feeding the Same Call to Five Different Jobs"
+date: 2026-12-21
+takeaway: "Extract structured facts from each transcript once, store them, and point every downstream job at the JSON. Caching and batching are secondary levers."
+audience: developer
+---
+
+import TranscriptPipelineCompare from '../../components/TranscriptPipelineCompare.astro';
+
+Passing the same 15,000-token sales transcript to five separate LLM jobs is an architectural smell. It tends to appear gradually: one job for objections, one for churn signals, one for feature requests, one for CRM fields, one for a weekly digest. Each is reasonable alone. Together they read the same text five times.
+
+## The shape of the problem
+
+Input tokens scale with `jobs × transcript length`. The outputs are also unrelated to each other, so two jobs can disagree about the same sentence. Add a sixth consumer and you add another full read.
+
+<TranscriptPipelineCompare mode="developer" />
+
+## Refactor: single-pass structured extraction
+
+Split the pipeline into two stages.
+
+**Stage 1: extract (once per call).** One request, transcript in, schema-constrained JSON out. Store it keyed by call ID.
+
+**Stage 2: consume (many).** Every downstream job reads the stored JSON, usually around a thousand tokens instead of fifteen thousand. It only goes back to the transcript for a specific quote or a question the schema didn't anticipate.
+
+A schema that covers the usual consumers:
+
+```json
+{
+  "call_id": "string",
+  "summary": "string",
+  "sentiment": "positive | neutral | negative",
+  "objections": [{ "topic": "price | security | integration | timing | other", "quote": "string", "timestamp": "string" }],
+  "feature_requests": [{ "request": "string", "quote": "string", "timestamp": "string" }],
+  "competitors": [{ "name": "string", "context": "string" }],
+  "risks": [{ "signal": "string", "severity": "low | medium | high", "quote": "string" }],
+  "next_steps": [{ "owner": "string", "action": "string" }]
+}
+```
+
+A few design choices matter more than they look:
+
+- **Every claim carries a quote.** It keeps the model grounded and lets a human verify any field in seconds.
+- **Use enums wherever you can.** Free-text categories are the first thing to drift between runs.
+- **Keep it flat.** Deep nesting adds ways to fail without adding information.
+- **Enforce the schema at the API level.** OpenAI's strict JSON schema, Anthropic's structured outputs or tool schemas, and Gemini's response schema all constrain decoding. That's more reliable than asking for JSON in the prompt.
+
+## Order the prompt for the model
+
+Long transcripts degrade recall in the middle of the context ("lost in the middle", Liu et al.). Anthropic's long-context guidance is to put the document first and the task last, and to have the model pull relevant quotes before it answers. That also happens to be the right layout for caching.
+
+```text
+<transcript> ...full call... </transcript>
+
+Extract the fields in the schema. For each item, include the supporting quote and timestamp.
+```
+
+## Caching and batching are second-order
+
+The architecture change gives you the big saving. Vendor features add smaller wins on top:
+
+- **Prompt caching** discounts a repeated prefix. Anthropic's is opt-in with a write premium and a cheap read; OpenAI's is automatic above a minimum prompt length; Gemini offers implicit and explicit modes. Cache lifetimes are short, so it helps only when repeated reads happen close together. Extracted JSON never expires.
+- **Batch APIs** from all three vendors list roughly 50% off for work that can wait up to 24 hours. Backfilling historical calls is a good fit.
+- Anthropic documents stacking the two, with the caveat that cache hits inside a batch are best-effort.
+
+Check current prices and thresholds in each vendor's docs before you plan around them; they vary by model and change.
+
+## Rules of thumb
+
+1. If two jobs read the same long document, ask what facts they both want and extract those once.
+2. Store extraction output with the schema version, so you can re-run when it changes.
+3. Put the long document first and instructions last.
+4. Require a quote for every claim.
+5. Reach for caching and batching after the pipeline's shape is right.
+
+For the budget version of this argument, see [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).
+
+## Primary Sources
+
+- [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing)
+- [Anthropic long-context tips](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/long-context-tips)
+- [OpenAI prompt caching](https://platform.openai.com/docs/guides/prompt-caching), [Batch API](https://platform.openai.com/docs/guides/batch), and [structured outputs](https://platform.openai.com/docs/guides/structured-outputs)
+- [Gemini context caching](https://ai.google.dev/gemini-api/docs/caching) and [batch mode](https://ai.google.dev/gemini-api/docs/batch-mode)
+- [Lost in the Middle (Liu et al., 2023)](https://arxiv.org/abs/2307.03172)

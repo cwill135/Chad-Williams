@@ -1,0 +1,68 @@
+---
+title: "Read Once, Extract Many: How to Make High-Context AI Workflows Affordable"
+date: 2026-12-21
+takeaway: "The teams getting real return on AI don't re-read every document for every question. They extract structured insight once and reuse it across the company."
+audience: stakeholder
+---
+
+import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
+
+A lot of AI budgets get blown the same way. Someone treats the AI like an infinite intern: ask a question, and it rereads the whole call transcript, contract, or support thread from scratch. Ask another question tomorrow, and it rereads everything again.
+
+An intern who rereads a 40-page document before answering every email is not affordable. Neither is an AI that does the same, and at company scale the bill adds up quickly.
+
+## Two ways to run the same workflow
+
+<ComparisonCard
+  kicker="Where the money goes"
+  left={{
+    label: 'Infinite Intern Model',
+    items: [
+      'Every question re-reads the raw document',
+      'Cost grows with every team and every question',
+      'Each team gets its own slightly different answer',
+      'Adding a new use case means a new full bill',
+      'Hard to audit: which reading produced which answer?',
+    ],
+  }}
+  right={{
+    label: 'Extract Once, Reuse Everywhere Model',
+    items: [
+      'One careful pass pulls out the facts that matter',
+      'Cost grows with the number of documents, not questions',
+      'Every team works from the same record',
+      'New use cases read the saved facts, which is cheap',
+      'Each fact links back to its source quote',
+    ],
+  }}
+  caption="Same documents, same teams. The difference is how many times the expensive reading happens."
+/>
+
+## Why this is a budgeting question, not just a technical one
+
+In the first model, your cost drivers are *documents × questions × teams*. Every new team that wants insight multiplies the bill, which quietly discourages the cross-team use that makes AI valuable.
+
+In the second, the expensive part scales with documents only. Questions and teams hang off a saved, compact record. The marginal cost of the tenth team using your call data is small. That changes the ROI conversation from "can we afford another AI project?" to "what else can we build on data we already extracted?"
+
+Vendors give you extra discounts for work that can wait, and for repeated content, but those are small compared with simply not repeating the work.
+
+## What "extract once" looks like in practice
+
+1. **Pick the document types that are long and reused.** Customer calls, contracts, support escalations, research interviews.
+2. **Define the shared record.** Sit the stakeholders in a room and agree on the 8 to 12 things everyone needs from a call. Fewer, sharper fields beat a sprawling template.
+3. **Run the extraction once per document.** Store the result with a link to the source.
+4. **Point everything else at the record.** Dashboards, digests, CRM updates, and ad hoc questions all read from it.
+5. **Revisit the record quarterly.** When a team keeps going back to the raw documents for the same missing detail, add it.
+
+## The trade-offs
+
+You give up some flexibility. If a question wasn't anticipated, someone has to go back to the original document. That's a reasonable price, but it means the record needs an owner and a way to change. Without one, teams will route around it and you're back to the infinite intern.
+
+## Questions for your next AI review
+
+- For each AI workflow, how many times is the same source document read?
+- Is there a shared, stored output, or does every run start from scratch?
+- Can we trace any insight back to the exact words that produced it?
+- Who owns the shared record?
+
+If you're getting the answers "many," "no," "no," and "nobody," you've found savings that don't require cutting a single use case. For a worked example, start with [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).

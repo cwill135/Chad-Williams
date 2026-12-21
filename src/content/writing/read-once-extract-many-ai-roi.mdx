@@ -6,10 +6,13 @@ audience: stakeholder
 ---
 
 import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
+import StepFlow from '../../components/visuals/StepFlow.astro';
 
 A lot of AI budgets get blown the same way. Someone treats the AI like an infinite intern: ask a question, and it rereads the whole call transcript, contract, or support thread from scratch. Ask another question tomorrow, and it rereads everything again.
 
 An intern who rereads a 40-page document before answering every email is not affordable. Neither is an AI that does the same, and at company scale the bill adds up quickly.
+
+I learned to see this by watching it happen. I've seen a single sales conversation evaluated five times by five different jobs, each paying to read the whole call. The insights were valuable, but the way we were getting them was not sustainable. High-context sources like customer calls are exactly where AI shines, and exactly where it gets expensive if you aren't deliberate.
 
 ## Two ways to run the same workflow
 
@@ -40,23 +43,53 @@ An intern who rereads a 40-page document before answering every email is not aff
 
 ## Why this is a budgeting question, not just a technical one
 
-In the first model, your cost drivers are *documents × questions × teams*. Every new team that wants insight multiplies the bill, which quietly discourages the cross-team use that makes AI valuable.
+In the first model, your cost drivers are *documents × questions × teams*. Every new team that wants insight multiplies the bill, which quietly discourages the cross-team use that makes AI valuable. People start rationing questions, which is the opposite of what you wanted when you bought the tool.
 
 In the second, the expensive part scales with documents only. Questions and teams hang off a saved, compact record. The marginal cost of the tenth team using your call data is small. That changes the ROI conversation from "can we afford another AI project?" to "what else can we build on data we already extracted?"
 
-Vendors give you extra discounts for work that can wait, and for repeated content, but those are small compared with simply not repeating the work.
+Here's a simple illustration. Say a call transcript is about 15,000 tokens, and the extracted record is about 1,000. With five teams:
+
+- **Infinite intern:** 5 × 15,000 = 75,000 tokens per call.
+- **Extract once:** 15,000 + 5 × 1,000 = 20,000 tokens per call.
+
+That's roughly a 70% reduction before you negotiate any discount, and the gap widens with every team you add. These are illustrative numbers, not a quote from any vendor, but the shape holds: the bill stops multiplying with every new consumer.
+
+## Discounts help, but they aren't the strategy
+
+The big AI vendors (Anthropic, OpenAI, and Google) offer prompt caching for repeated content and batch processing at around half price for work that can wait up to a day. Both are useful tools, and your technical team should know about them.
+
+But caching typically only lasts minutes, and batching trades speed for price without fixing the duplicate reading. They shave the cost of repeating work. Extracting once removes the repetition. Think of the discounts as a bonus on top of the right design, not a replacement for it.
 
 ## What "extract once" looks like in practice
 
+<StepFlow
+  kicker="Extract once, reuse everywhere"
+  steps={[
+    { title: 'Pick long, reused documents', note: 'Customer calls, contracts, support escalations, research interviews.' },
+    { title: 'Agree the shared record', note: '8 to 12 fields every team needs, each with a source quote.' },
+    { title: 'Extract once per document', note: 'Store the result with a link to the source.' },
+    { title: 'Point everything else at it', note: 'Dashboards, digests, CRM updates, ad hoc questions.' },
+  ]}
+  caption="The expensive step happens once per document. Everything after it is cheap."
+/>
+
 1. **Pick the document types that are long and reused.** Customer calls, contracts, support escalations, research interviews.
-2. **Define the shared record.** Sit the stakeholders in a room and agree on the 8 to 12 things everyone needs from a call. Fewer, sharper fields beat a sprawling template.
-3. **Run the extraction once per document.** Store the result with a link to the source.
+2. **Define the shared record.** Get stakeholders in a room and agree on the 8 to 12 things everyone needs from a call. Fewer, sharper fields beat a sprawling template.
+3. **Run the extraction once per document.** Store the result with a link to the source, so every fact can be checked.
 4. **Point everything else at the record.** Dashboards, digests, CRM updates, and ad hoc questions all read from it.
 5. **Revisit the record quarterly.** When a team keeps going back to the raw documents for the same missing detail, add it.
 
+## It's more accurate, not just cheaper
+
+There's a second benefit people don't expect. Long documents are hard for AI to read perfectly. Research has shown that models tend to attend best to the beginning and end of a long input and can miss details in the middle. One focused pass with a clear checklist of what to find is a better setup than several loosely worded questions, each hoping to catch the important bits.
+
+And when everyone works from one record, there's one answer to "what did the customer say?" instead of five versions that need reconciling.
+
 ## The trade-offs
 
-You give up some flexibility. If a question wasn't anticipated, someone has to go back to the original document. That's a reasonable price, but it means the record needs an owner and a way to change. Without one, teams will route around it and you're back to the infinite intern.
+You give up some flexibility. If a question wasn't anticipated, someone has to go back to the original document. That's a reasonable price, but it means the record needs an owner and a process for changing it. Without that, teams will route around it and you're back to the infinite intern.
+
+A bad extraction is also shared by everyone who uses it. Spot-check the record against the source quotes on a regular basis, especially when you change the instructions or the model behind it.
 
 ## Questions for your next AI review
 
@@ -65,4 +98,4 @@ You give up some flexibility. If a question wasn't anticipated, someone has to g
 - Can we trace any insight back to the exact words that produced it?
 - Who owns the shared record?
 
-If you're getting the answers "many," "no," "no," and "nobody," you've found savings that don't require cutting a single use case. For a worked example, start with [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).
+If you're getting the answers "many," "no," "no," and "nobody," you've found savings that don't require cutting a single use case. For a worked example, start with [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call). If you build these pipelines yourself, the technical companion is [Token-Efficient Transcript Pipelines](/writing/token-efficient-transcript-pipelines).

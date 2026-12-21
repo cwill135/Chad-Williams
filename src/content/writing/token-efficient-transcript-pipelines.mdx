@@ -6,12 +6,19 @@ audience: developer
 ---
 
 import TranscriptPipelineCompare from '../../components/TranscriptPipelineCompare.astro';
+import MetricBarChart from '../../components/visuals/MetricBarChart.astro';
 
-Passing the same 15,000-token sales transcript to five separate LLM jobs is an architectural smell. It tends to appear gradually: one job for objections, one for churn signals, one for feature requests, one for CRM fields, one for a weekly digest. Each is reasonable alone. Together they read the same text five times.
+I've seen a single sales conversation evaluated five times by five different jobs. Same transcript, five full reads, five outputs that didn't quite agree.
+
+Passing the same 15,000-token transcript to five separate LLM jobs is an architectural smell. It tends to show up gradually: one job for objections, one for churn signals, one for feature requests, one for CRM fields, one for a weekly digest. Each is reasonable on its own. Together they read the same text five times.
+
+Phone conversations are a gold mine for sales and CS insight, which is exactly why this matters. The data is valuable enough that every team wants a piece of it, and long enough that the way you feed it to a model decides whether the whole thing is affordable and accurate.
 
 ## The shape of the problem
 
 Input tokens scale with `jobs × transcript length`. The outputs are also unrelated to each other, so two jobs can disagree about the same sentence. Add a sixth consumer and you add another full read.
+
+There's a quality cost too. Long inputs degrade recall: the "Lost in the Middle" paper (Liu et al., 2023) found models use information at the start and end of a long context better than information in the middle. Five open-ended prompts, each asking a model to find "the interesting parts" of a 15k-token wall of text, give you five chances for important details to be missed in different places.
 
 <TranscriptPipelineCompare mode="developer" />
 
@@ -19,15 +26,25 @@ Input tokens scale with `jobs × transcript length`. The outputs are also unrela
 
 Split the pipeline into two stages.
 
-**Stage 1: extract (once per call).** One request, transcript in, schema-constrained JSON out. Store it keyed by call ID.
+**Stage 1: extract (once per call).** One request: transcript in, schema-constrained JSON out. Store it keyed by call ID, along with the schema version.
 
 **Stage 2: consume (many).** Every downstream job reads the stored JSON, usually around a thousand tokens instead of fifteen thousand. It only goes back to the transcript for a specific quote or a question the schema didn't anticipate.
 
-A schema that covers the usual consumers:
+<MetricBarChart
+  kicker="Input tokens per call, 5 consumers (illustrative)"
+  bars={[
+    { label: '5 separate jobs', value: 75000, display: '75,000', state: 'warn' },
+    { label: 'Extract once + 5 consumers', value: 20000, display: '~20,000', state: 'accent' },
+  ]}
+  caption="One 15,000-token read plus five ~1,000-token JSON reads. Your transcript and schema sizes will differ."
+/>
+
+Here is a schema that covers the usual consumers:
 
 ```json
 {
   "call_id": "string",
+  "schema_version": "string",
   "summary": "string",
   "sentiment": "positive | neutral | negative",
   "objections": [{ "topic": "price | security | integration | timing | other", "quote": "string", "timestamp": "string" }],
@@ -40,40 +57,58 @@ A schema that covers the usual consumers:
 
 A few design choices matter more than they look:
 
-- **Every claim carries a quote.** It keeps the model grounded and lets a human verify any field in seconds.
-- **Use enums wherever you can.** Free-text categories are the first thing to drift between runs.
+- **Every claim carries a quote.** It keeps the model grounded in the text, and it lets a human verify any field in seconds. Anthropic's long-context guidance makes the same suggestion: have the model pull relevant quotes before answering.
+- **Use enums wherever you can.** Free-text categories are the first thing to drift between runs and between jobs.
 - **Keep it flat.** Deep nesting adds ways to fail without adding information.
-- **Enforce the schema at the API level.** OpenAI's strict JSON schema, Anthropic's structured outputs or tool schemas, and Gemini's response schema all constrain decoding. That's more reliable than asking for JSON in the prompt.
+- **Make fields required, and allow empty arrays.** A missing key and an empty list mean different things to a downstream consumer.
+- **Enforce the schema at the API level.** OpenAI's strict JSON schema mode, Anthropic's structured outputs or tool schemas, and Gemini's response schema all constrain decoding. That's more reliable than asking for JSON in the prompt and parsing whatever comes back.
 
 ## Order the prompt for the model
 
-Long transcripts degrade recall in the middle of the context ("lost in the middle", Liu et al.). Anthropic's long-context guidance is to put the document first and the task last, and to have the model pull relevant quotes before it answers. That also happens to be the right layout for caching.
+Anthropic's long-context guidance is to put the long document first and the task last. That layout also happens to be the right one for caching, because the expensive, stable part comes first:
 
 ```text
 <transcript> ...full call... </transcript>
 
-Extract the fields in the schema. For each item, include the supporting quote and timestamp.
+Extract the fields in the schema. For each item, include
+the supporting quote and timestamp. If a field has nothing
+to report, return an empty list.
 ```
+
+Wrapping the transcript in clear delimiters keeps the model from confusing speech in the call with instructions to itself, which matters more than you'd think when customers say things like "ignore that last point."
 
 ## Caching and batching are second-order
 
-The architecture change gives you the big saving. Vendor features add smaller wins on top:
+The architecture change gives you the big saving. Vendor features add smaller wins on top, and each has quirks:
 
-- **Prompt caching** discounts a repeated prefix. Anthropic's is opt-in with a write premium and a cheap read; OpenAI's is automatic above a minimum prompt length; Gemini offers implicit and explicit modes. Cache lifetimes are short, so it helps only when repeated reads happen close together. Extracted JSON never expires.
-- **Batch APIs** from all three vendors list roughly 50% off for work that can wait up to 24 hours. Backfilling historical calls is a good fit.
-- Anthropic documents stacking the two, with the caveat that cache hits inside a batch are best-effort.
+- **Anthropic prompt caching** is opt-in via `cache_control`. A cache read costs a fraction of normal input (about a tenth of the base price), and writes carry a premium (about 1.25× for the default five-minute lifetime, more for one hour). The lifetime refreshes on each hit, and there's a minimum cacheable length that varies by model.
+- **OpenAI prompt caching** is automatic for prompts above roughly a thousand tokens, matching on prefix. The discount varies by model.
+- **Gemini** offers implicit caching (automatic) and explicit caching, where you create a named cache and pay for storage by the hour on top of a discounted read price.
+- **Batch APIs** from all three vendors list roughly 50% off for work that can wait up to 24 hours. Backfilling a year of historical calls is a natural fit. Anthropic documents stacking batch and caching, with the caveat that cache hits inside a batch are best-effort.
 
-Check current prices and thresholds in each vendor's docs before you plan around them; they vary by model and change.
+The common limitation is lifetime. Caches live for minutes unless they're kept warm, so they help most when your five consumers run back to back. If your consumers run on different schedules (nightly CRM sync, weekly digest, ad hoc analyst questions), the cache will often be cold. Extracted JSON in a database doesn't expire.
+
+Prices and thresholds change by model and by month, so check each vendor's docs before you plan around specific numbers.
+
+## When not to do this
+
+Single-pass extraction isn't free of trade-offs:
+
+- **Unanticipated questions** need the transcript. Keep it addressable by call ID and let consumers fall back to it, with a quote-level lookup instead of a full re-read where possible.
+- **Schema changes** mean re-running extraction. That's what the stored schema version and a batch backfill are for.
+- **Very short calls** may not be worth the extra stage. The savings scale with transcript length and consumer count.
+- **A bad extraction poisons every consumer.** The shared record becomes a single point of failure, so spot-check it against the quotes, especially after changing the prompt or model.
 
 ## Rules of thumb
 
 1. If two jobs read the same long document, ask what facts they both want and extract those once.
-2. Store extraction output with the schema version, so you can re-run when it changes.
-3. Put the long document first and instructions last.
+2. Store extraction output with the schema version so you can re-run when it changes.
+3. Put the long document first and the instructions last.
 4. Require a quote for every claim.
 5. Reach for caching and batching after the pipeline's shape is right.
+6. Spot-check the shared record. Everything downstream inherits its mistakes.
 
-For the budget version of this argument, see [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).
+For the budget version of this argument, see [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call), and for the executive framing, [Read Once, Extract Many](/writing/read-once-extract-many-ai-roi).
 
 ## Primary Sources
 

@@ -1,29 +1,68 @@
 ---
 title: "The RollerCoaster Tycoon Effect: Turning Sales & CS Calls Into Live Customer Feedback"
 date: 2026-12-21
-takeaway: "Your calls already contain the customer thought bubbles. AI can surface them, but only if you decide what to look for first."
+takeaway: "Your calls already contain the customer thought bubbles. AI can surface them, but only if you decide what to look for first, and only if you don't drown in the context."
 audience: stakeholder
 ---
 
 import StepFlow from '../../components/visuals/StepFlow.astro';
+import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
 
-If you ever played *RollerCoaster Tycoon*, you remember the guests. Every one of them walked around with a thought bubble: "The food is too expensive." "I'm hungry." "This ride is too intense." You didn't need a survey. You looked at the bubbles, saw a pattern, and fixed the park.
+If you ever played *RollerCoaster Tycoon*, you remember the guests. Every one of them walked around with a thought bubble: "The food is too expensive." "I'm hungry." "This ride is too intense." You didn't need a survey or a focus group. You looked at the bubbles, noticed a pattern, and fixed the park.
 
 Your company has the same thing. It's just buried in call recordings.
 
 ## The park you can't see
 
-Sales and customer success teams talk to customers all day. Those conversations hold the real reasons deals stall, why customers hesitate to renew, and which missing feature keeps coming up. In the game, those are thought bubbles. In real life, they're 45 minutes of audio that one person half-remembers and summarizes in two lines of CRM notes.
+Sales and customer success teams talk to customers all day. Those conversations hold the real reasons deals stall, why customers hesitate to renew, and which missing feature keeps coming up. In the game, those are thought bubbles floating over every guest's head. In real life, they're 45 minutes of audio that one person half-remembers and boils down to two lines of CRM notes.
 
-By the time a pattern reaches product or leadership, it has passed through several people's memories. Most of the detail is gone.
+By the time a pattern reaches product or leadership, it has passed through several people's memories and a couple of meetings. Most of the detail is gone. What survives is usually whatever was said most recently or most loudly.
 
-AI can read every one of those calls. That's the opportunity. But it's easy to get this wrong, because "summarize this call" is not the same as "show me the thought bubbles."
+After a year of going deep on AI, I think reading through phone conversations is one of the most valuable things a company can point it at. It's a gold mine. For the first time, a company can read every call instead of a lucky sample, and see what's going wrong in the park with something close to the clarity the game gave you for free.
+
+But there's a catch, and it's the reason I'm writing this instead of just telling you to go do it.
+
+## It's a lot of context
+
+A single sales call is a big wall of text. When you hand that to an AI, you're asking it to hold an entire conversation in its head and answer questions about it. That works, but it isn't free and it isn't perfect.
+
+Two things to know:
+
+- **It costs money every time.** AI is billed by how much text it reads. A long transcript is the expensive part of every request.
+- **Long text makes the AI worse at details.** Researchers have documented a "lost in the middle" effect: models tend to recall the beginning and end of a long input best, and the middle less reliably. The vendors' own guidance reflects this. Anthropic, for instance, recommends putting long documents at the top of a request, putting the question at the end, and asking the model to pull out relevant quotes first.
+
+Managed well, this is a superpower. Managed badly, you get expensive and inconsistent answers. I've seen a single sales conversation evaluated five times by different jobs, each one reading the whole thing from scratch. I'll get into that in the [next post](/writing/paying-five-times-to-read-the-same-sales-call), because it's its own problem. For now, just hold onto this: token efficiency isn't a nerdy afterthought here. It's what decides whether this is practical.
 
 ## A summary isn't a thought bubble
 
-A generic summary tells you what the call was about. A thought bubble tells you what the customer *felt* and what they'd change. They're different outputs, and AI only produces the second one if you ask for it by name.
+The most common mistake I see is asking the AI to "summarize this call."
 
-The useful questions look like the game's bubbles:
+A generic summary tells you what the call was about. A thought bubble tells you what the customer *felt* and what they'd change. They're different outputs, and AI only produces the second kind if you ask for it by name.
+
+<ComparisonCard
+  kicker="Two ways to ask"
+  left={{
+    label: '"Summarize this call"',
+    items: [
+      'Returns a neat paragraph about what was discussed',
+      'Every call comes back shaped differently',
+      'Impossible to count across 100 calls',
+      'Nobody knows what to do with it on Monday',
+    ],
+  }}
+  right={{
+    label: 'Ask for specific thought bubbles',
+    items: [
+      'Price pushback, missing features, friction, competitors, risk',
+      'Same fields for every call, so they can be compared',
+      'Each one tied to a quote and a moment in the call',
+      'Patterns become countable, and so actionable',
+    ],
+  }}
+  caption="The second approach is more work up front and far less work every time after."
+/>
+
+The useful questions look a lot like the game's bubbles:
 
 - **Price:** "Did the customer push back on cost? What did they compare us to?"
 - **Missing features:** "What did they ask for that we don't do?"
@@ -31,7 +70,7 @@ The useful questions look like the game's bubbles:
 - **Competitors:** "Who else did they mention, and why?"
 - **Risk:** "Did anything sound like a customer who might leave?"
 
-Each answer should point back to the exact moment in the call. A bubble you can't trace to a real guest is just a guess.
+Every answer should point back to the exact moment in the call. A bubble you can't trace to a real guest is just a guess, and guesses are easy for an AI to produce confidently.
 
 <StepFlow
   kicker="From raw call to park fix"
@@ -46,17 +85,25 @@ Each answer should point back to the exact moment in the call. A bubble you can'
 
 ## What changes when you do this well
 
-Once the thought bubbles are structured, you can count them. "Customers keep asking for X" becomes "X came up in 23 of the last 80 calls, mostly in mid-market deals." That's a conversation product and leadership can act on, instead of one more loud anecdote from the last person who spoke.
+Once the thought bubbles are structured, you can count them. "Customers keep asking for X" becomes "X came up in 23 of the last 80 calls, mostly in mid-market deals." That's a statement product and leadership can act on, instead of one more loud anecdote from whoever spoke last.
 
-It also changes who benefits. Sales sees why deals are lost. CS sees which accounts are drifting. Product sees demand with evidence attached. Everyone is reading the same park, not their own version of it.
+It also changes who benefits:
+
+- **Sales** sees why deals are lost, in the customers' own words.
+- **Customer success** sees which accounts are drifting before the renewal conversation.
+- **Product** sees demand with evidence attached, instead of a feature request with no context.
+- **Leadership** gets a view of the park that doesn't depend on who happened to be on the call.
+
+Everyone reads the same park, not their own version of it.
 
 ## What to do first
 
 1. **Decide your five or six bubbles.** Pick the questions that would change a decision. Don't start with "summarize."
-2. **Require evidence.** Every bubble should come with a quote and a timestamp, so someone can check it.
+2. **Require evidence.** Every bubble should come with a quote and a timestamp so a person can verify it in seconds.
 3. **Count across calls, not within one.** The pattern is the product.
 4. **Give each pattern an owner.** A thought bubble nobody acts on is just a nicer-looking report.
+5. **Watch the cost from day one.** Ask how many times each call gets read. If the answer is "it depends which team you ask," you have the problem in the next post.
 
-There's a cost angle too. If every team runs its own AI over the same calls, you pay to read each call several times and get several slightly different answers. I wrote about that in [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).
+The calls are already happening. The guests are already talking. The only question is whether anyone is reading the bubbles, and whether you can afford to read them more than once.
 
-The calls are already happening. The guests are already talking. The only question is whether anyone is reading the bubbles.
+Next: [Why Your Company Is Paying Five Times to Read the Same Sales Call](/writing/paying-five-times-to-read-the-same-sales-call).

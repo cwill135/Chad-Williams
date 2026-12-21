@@ -7,6 +7,12 @@ audience: developer
 
 import EcosystemMap from '../../components/EcosystemMap.astro';
 
+I once spent a frustrating stretch in an ML repo watching my agent refuse to be useful. I was building a subscription renewal model, and it kept getting hung up on the fact that I was using past data to predict future behavior. That is not a flaw in the approach. That is how machine learning works.
+
+The cause turned out to be the repo's `CLAUDE.md`: roughly 700 lines I hadn't written and hadn't read, instructing the agent to argue, challenge, and be extremely conservative. It was loaded into every session, and it crowded out the agent's ability to build anything practical. I only found out when I had a separate agent analyze the conversation and explain why the first one behaved the way it did.
+
+The lesson: an always-on file is invisible until you go looking for it, and it shapes everything.
+
 Modern coding agents give you six overlapping ways to customize behavior. Pick the wrong one and you get one of two failures: a bloated context window that makes the model ignore half your rules, or a brittle setup where something that *must* happen only happens when the model feels like it.
 
 The good news: Anthropic, OpenAI, Google, Cursor, and GitHub Copilot have converged on the same basic layers, even if the filenames differ. The shortest mental model I know:
@@ -37,6 +43,7 @@ The good news: Anthropic, OpenAI, Google, Cursor, and GitHub Copilot have conver
 - **Using an instruction where you need a hook.** "Always run the formatter" is a request. A post-edit hook is a guarantee. If forgetting would hurt, don't rely on the model remembering.
 - **Reaching for MCP to deliver guidance.** MCP gives the agent hands, not judgment. If you only want it to follow a convention, write it down; don't build a server.
 - **Building a plugin too early.** A plugin adds nothing new; it packages skills, hooks, and MCP servers so others can install them. For one repo, loose files under `.claude/` are enough.
+- **Not reading the repo's `CLAUDE.md`.** This is the one that bit me. Before you work in a repo, read its instruction file, and when an agent behaves strangely, have a second agent audit the transcript and report which instructions were loaded and how they shaped the behavior. Instructions you didn't write still run.
 - **Mixing personal and repo rules.** Your preferences belong in your personal file; project facts belong in the repo where the whole team gets them.
 
 ## A rule of thumb

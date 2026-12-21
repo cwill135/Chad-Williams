@@ -1,0 +1,60 @@
+---
+title: "The 1,200-Line CLAUDE.md Disaster (And How I Didn't Notice It Happening)"
+date: 2026-12-21
+takeaway: "Three layers of always-on instructions quietly stacked to 1,200 lines in my setup; the fix wasn't better wording, it was moving most of it out of the always-on path."
+audience: developer
+---
+
+import InstructionBloatStack from '../../components/InstructionBloatStack.astro';
+
+I thought I had a clean AI setup. Then I audited what the agent was actually reading at the start of a session and counted.
+
+- My personal `CLAUDE.md`: about 200 lines.
+- A plugin I'd installed: about 300 more lines, added without my attention.
+- The repo I was working in: about 700 lines.
+
+That is 1,200 lines of instructions before I typed a word, with many duplicates and several outright contradictions. Nobody wrote a 1,200-line file. Three reasonable decisions made by three different parties just added up.
+
+<InstructionBloatStack />
+
+## Why you don't notice
+
+Each layer looked fine on its own. My file was mine. The repo file belonged to the team. The plugin was supposed to help. And the layers don't override each other: Claude Code concatenates user, project, and local files into one context, and Codex does the same walking from the repo root down to your working directory. Copilot is explicit that personal, repository, and organization instructions all get passed along. When two of them disagree, the model has to pick, and it doesn't tell you which one it picked.
+
+The symptom isn't an error. It's an agent that is a little off. It hedges, ignores a rule you're sure you wrote, or acts like a different tool than the one you configured.
+
+## What the vendors actually say
+
+The guidance is surprisingly consistent:
+
+- Anthropic recommends keeping each `CLAUDE.md` under roughly 200 lines, noting that adherence drops as files grow. It also stresses that these files are context, not enforcement.
+- Codex caps the combined `AGENTS.md` chain at 32 KiB by default. A huge root file can eat the budget and cause nested files to be silently dropped.
+- Cursor suggests keeping individual rules under about 500 lines and using "Always Apply" sparingly.
+
+Different numbers, same message: always-on space is scarce, so spend it on things every task needs.
+
+## The fix: route, don't rewrite
+
+My first instinct was to reword everything more tightly. That's the wrong lever. The lines were in the wrong place, so I sorted them with the same questions I use in [which mechanism to pick](/writing/claude-md-skills-plugins-hooks-mcp):
+
+1. **Must happen every time?** Make it a hook or a linter rule, not a sentence.
+2. **A procedure for certain tasks?** Move it into a skill so only its description loads by default.
+3. **Duplicated in two layers?** Keep it in the one that matches its scope and delete the other.
+4. **Contradicted elsewhere?** Decide which side is right, then remove the loser.
+5. **Plugin adding always-on text?** Check what it injects, and trim or disable what you don't need.
+
+What survived was build commands, hard "never do X" rules, and a few non-obvious gotchas. That fit comfortably under 250 lines.
+
+## A rule of thumb
+
+Treat an always-on file like a carry-on bag: if you wouldn't need it on every trip, check it. Before you add a line, ask whether every task in this scope needs it. If not, it belongs in a skill, a scoped rule, or a hook.
+
+And audit periodically. The size of the problem is invisible until you concatenate the layers yourself and count.
+
+## Primary Sources
+
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — `CLAUDE.md` size, locations, and loading.
+- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` chain and size cap.
+- [AGENTS.md](https://agents.md) — vendor-neutral instruction file convention.
+- [Cursor rules](https://docs.cursor.com/context/rules) — always-apply versus scoped rules.
+- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — personal, repo, and org layering.

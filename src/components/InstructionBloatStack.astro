@@ -1,0 +1,125 @@
+---
+interface Props {
+  mode?: 'developer' | 'stakeholder';
+  caption?: string;
+}
+const { mode = 'developer', caption } = Astro.props;
+const dev = mode === 'developer';
+
+const layers = dev
+  ? ['Personal CLAUDE.md', 'Plugin-injected', 'Repo CLAUDE.md']
+  : ['Personal preferences', 'Third-party add-ons', 'Team / org rules'];
+
+const views = [
+  {
+    id: 'bloated',
+    tab: 'Bloated stack',
+    title: dev ? 'What I was running: 1,200 lines, loaded every session' : 'What piles up when nobody curates: 1,200 lines on every task',
+    values: [200, 300, 700],
+    total: '1,200 lines',
+    note: 'Duplicates and contradictions across all three layers. The model gets every line and has to guess which one wins.',
+    tone: 'warn',
+  },
+  {
+    id: 'lean',
+    tab: 'Lean stack',
+    title: dev ? 'Same needs, routed properly: under 250 lines' : 'The same coverage, curated: under 250 lines',
+    values: [50, 20, 150],
+    total: '220 lines',
+    note: dev
+      ? 'Universal facts stay always-on. Procedures move into skills, hard rules into hooks, and the plugin gets trimmed.'
+      : 'Only rules every task needs stay always-on. Playbooks load on demand; strict rules are enforced by automation.',
+    tone: 'accent',
+  },
+] as const;
+
+const MAX = 1200;
+---
+
+<figure class="ibs my-8 rounded-xl border border-border bg-surface p-5 sm:p-6 not-prose" data-ibs>
+  <div class="ibs-kicker">Interactive Comparison</div>
+  <div class="ibs-title">{dev ? 'Where 1,200 Lines of Instructions Come From' : 'How AI Instructions Pile Up Without Curation'}</div>
+
+  <div class="ibs-tabs" role="tablist" aria-label="Stack view">
+    {views.map((v, i) => (
+      <button
+        type="button"
+        role="tab"
+        class:list={['ibs-tab', { 'is-active': i === 0 }]}
+        data-view-btn={v.id}
+        aria-selected={i === 0 ? 'true' : 'false'}
+      >{v.tab}</button>
+    ))}
+  </div>
+
+  {views.map((v, i) => (
+    <div class="ibs-panel" data-view={v.id} hidden={i !== 0}>
+      <p class="ibs-panel-title">{v.title}</p>
+      <ul class="ibs-bars">
+        {v.values.map((val, j) => (
+          <li>
+            <div class="ibs-row">
+              <span>{layers[j]}</span>
+              <span class="ibs-num">{j > 0 ? '+' : ''}{val}</span>
+            </div>
+            <div class="ibs-track">
+              <div class:list={['ibs-fill', v.tone === 'warn' ? 'is-warn' : 'is-accent']} style={`width: ${(val / MAX) * 100}%`} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div class="ibs-total">
+        <span>Total in context before your first prompt</span>
+        <strong class:list={[v.tone === 'warn' ? 'is-warn' : 'is-accent']}>{v.total}</strong>
+      </div>
+      <p class="ibs-note">{v.note}</p>
+    </div>
+  ))}
+
+  <figcaption class="ibs-caption">{caption ?? 'Toggle between the pileup and a curated setup. Bar widths share one scale.'}</figcaption>
+</figure>
+
+<style>
+  .ibs { color: var(--color-ink); font-family: var(--font-sans); }
+  .ibs-kicker { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-accent); }
+  .ibs-title { margin-top: 0.2rem; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; line-height: 1.25; }
+  .ibs-tabs { margin-top: 0.85rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem; border-radius: 0.5rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.2rem; }
+  .ibs-tab { cursor: pointer; border: 0; border-radius: 0.35rem; background: transparent; padding: 0.4rem 0.5rem; font-family: var(--font-sans); font-size: 0.78rem; font-weight: 500; color: var(--color-muted); transition: background-color 150ms ease, color 150ms ease; }
+  .ibs-tab:hover { color: var(--color-ink); }
+  .ibs-tab.is-active { background: var(--color-surface); color: var(--color-accent); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+  .ibs-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .ibs-panel { margin-top: 0.9rem; }
+  .ibs-panel[hidden] { display: none; }
+  .ibs-panel-title { font-size: 0.9rem; font-weight: 500; }
+  .ibs-bars { margin-top: 0.7rem; display: grid; gap: 0.7rem; list-style: none; padding: 0; }
+  .ibs-row { display: flex; justify-content: space-between; font-size: 0.82rem; }
+  .ibs-num { font-variant-numeric: tabular-nums; color: var(--color-muted); }
+  .ibs-track { margin-top: 0.25rem; height: 0.7rem; border-radius: 999px; background: var(--color-accent-soft); overflow: hidden; }
+  .ibs-fill { height: 100%; border-radius: 999px; min-width: 4px; }
+  .ibs-fill.is-accent { background: var(--color-accent); }
+  .ibs-fill.is-warn { background: #f59e0b; }
+  .ibs-total { margin-top: 0.9rem; display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--color-border); padding-top: 0.6rem; font-size: 0.82rem; }
+  .ibs-total strong { font-size: 1.05rem; }
+  .ibs-total strong.is-accent { color: var(--color-accent); }
+  .ibs-total strong.is-warn { color: #b45309; }
+  .ibs-note { margin-top: 0.5rem; font-size: 0.8rem; line-height: 1.5; color: var(--color-muted); }
+  .ibs-caption { margin-top: 0.8rem; font-size: 0.75rem; color: var(--color-muted); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-ibs]').forEach((root) => {
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-view-btn]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-view]');
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.viewBtn;
+        btns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach((p) => { p.hidden = p.dataset.view !== id; });
+      });
+    });
+  });
+</script>

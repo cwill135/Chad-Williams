@@ -1,0 +1,55 @@
+---
+title: "AI Configuration Is a Double-Edged Sword: Why Less Beats More"
+date: 2026-12-21
+takeaway: "Every layer of AI configuration is well-intentioned, but without someone curating the total, the pile gets long enough to make the AI worse, not safer."
+audience: stakeholder
+---
+
+import InstructionBloatStack from '../../components/InstructionBloatStack.astro';
+
+Every team wants to "configure the AI to follow our standards." It's a good instinct. Written instructions are powerful: they can change how an AI assistant behaves across every task without anyone retraining anything.
+
+That same power is the risk. In my own setup, three well-meant sources of instructions piled up without anyone coordinating them.
+
+<InstructionBloatStack mode="stakeholder" />
+
+## How it happens
+
+No one decided to create 1,200 lines of rules. It built up in layers:
+
+- **An individual** adds their own preferences.
+- **A third-party add-on** installs and quietly contributes hundreds of lines of its own opinions.
+- **A team or department** adds project standards on top.
+
+Each addition was reasonable. But the AI reads all of it at once, at the start of every task, and the layers don't reconcile themselves. Duplicates waste space. Contradictions force the AI to guess which instruction wins. The result looks like the AI "stopped listening," when it's really listening to too many people at once.
+
+I found this out in practice. I was using an AI tool on a modeling project, and it kept behaving overly cautious and argumentative. The cause wasn't the tool. It was hundreds of lines of rules I hadn't read, sitting in the project's configuration.
+
+## Why more isn't safer
+
+It's tempting to treat instructions like policy: more rules mean more control. AI doesn't work like that. The vendors agree on this point. Anthropic recommends keeping these files short, because adherence drops as they grow. OpenAI's Codex enforces a size limit and warns that oversized files can push out the more specific ones. Cursor and GitHub give the same kind of advice.
+
+Also, instructions are guidance, not guarantees. The model follows them most of the time, not all of the time. Anything that truly must happen, like blocking sensitive data from leaving the company, should be enforced by automation, not requested in a paragraph of text.
+
+## What good governance looks like
+
+For a director or VP, you don't need to read the configuration files. You need to ask for a few habits:
+
+1. **An owner.** One person is responsible for the total instruction set, not just their own piece.
+2. **A budget.** An agreed ceiling, such as a few hundred lines in total, so adding a rule means retiring another.
+3. **A periodic audit.** Someone reads what the AI actually loads, finds duplicates and conflicts, and cleans them up.
+4. **A review of add-ons.** Before installing a third-party plugin, find out what instructions it brings with it.
+5. **Strict rules enforced by systems.** Use automation for the must-never-fail items, and leave plain instructions for preferences.
+
+## The takeaway
+
+Think of AI configuration like a company handbook. A focused ten-page handbook gets read and followed. A twelve-hundred-page one, written by a dozen people who never compared notes, gets skimmed, and the contradictions go unnoticed until something goes wrong.
+
+When your team's AI behaves strangely, the first question shouldn't be "which model is it?" but "what are we telling it, and who last read the whole thing?"
+
+## Primary Sources
+
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — keeping instruction files short; instructions are context, not enforcement.
+- [OpenAI Codex](https://developers.openai.com/codex) — instruction size limits.
+- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — layered personal, repo, and org instructions.
+- [Cursor rules](https://docs.cursor.com/context/rules) — scoping rules instead of always applying them.

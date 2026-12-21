@@ -1,0 +1,71 @@
+---
+title: "Personal CLAUDE.md vs. Repo CLAUDE.md: Where to Draw the Line"
+date: 2026-12-21
+takeaway: "Your personal file should hold how you like to work, your repo file should hold what the project requires, and neither should contain the other."
+audience: developer
+---
+
+import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
+
+Your personal `CLAUDE.md` and your repo's `CLAUDE.md` solve different problems. When I mixed them up, I paid for it in two directions: personal quirks landed in files my teammates inherit, and project rules leaked into every other codebase I opened.
+
+## The one-line test
+
+Ask: *"If a different developer worked in this repo, would this still apply?"*
+
+- **Yes:** it's a project fact. It goes in the repo file, committed, so everyone's agent gets it.
+- **No, it's about me:** it goes in my personal file (`~/.claude/CLAUDE.md`), which loads in every repo I touch.
+- **It's about me, in this one repo:** use the local file (`CLAUDE.local.md`), and add it to `.gitignore`.
+
+<ComparisonCard
+  kicker="What goes where"
+  left={{
+    label: 'Personal CLAUDE.md (every repo)',
+    items: [
+      'How you like answers: short, trade-offs first',
+      'Habits that follow you: explain before editing',
+      'Editor, shell, and tooling preferences',
+      'Communication style and tone',
+      'Keep it small: it is paid for in every project',
+    ],
+  }}
+  right={{
+    label: 'Repo CLAUDE.md (this project)',
+    items: [
+      'Build, test, and lint commands',
+      'Architecture facts and no-go directories',
+      'Style bans the whole team agrees on',
+      'Gotchas the agent cannot infer from code',
+      'Reviewed in pull requests like any other code',
+    ],
+  }}
+  caption="Personal = how I work. Repo = what the project needs."
+/>
+
+## What leaks in each direction
+
+**Personal rules in the repo** pollute the team. If I commit "always be skeptical and push back on my requests" because it's my taste, everyone's agent now behaves that way. Teammates may never read the file, and I've learned the hard way that a file nobody reads still runs on every prompt.
+
+**Repo rules in the personal file** are quieter. A line like "use `pnpm`, never `npm`" in my global file is wrong in half my projects. The agent follows it anyway, because it can't know the rule was meant for one repo.
+
+## How the layers combine
+
+None of this is an override system. Claude Code concatenates the layers, with more specific files loaded later. Codex also concatenates from the repo root down to your working directory, and nearer files win on conflict. GitHub Copilot goes the other way: personal instructions outrank repo instructions, which outrank organization ones. So where a rule lives decides who wins a conflict, and that differs by tool. Don't assume.
+
+Either way, the model sees all of it. A contradiction between your global file and a repo file doesn't get resolved by the tool; it gets resolved by whatever the model happens to weigh more.
+
+## Rules of thumb
+
+- **Don't duplicate across layers.** If it's in the repo file, delete it from your personal file.
+- **Keep both files lean.** Anthropic's guidance is under about 200 lines each, and your personal file is the one that taxes every project.
+- **Read the repo file before you work in it.** You inherit whatever's there.
+- **Move procedures out.** Multi-step workflows belong in skills regardless of which layer they started in.
+
+A good personal file is a few dozen lines about you. A good repo file is the minimum the project needs. If either one needs a table of contents, it's carrying something that should be somewhere else.
+
+## Primary Sources
+
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — file locations and loading order.
+- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` layering from root to working directory.
+- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — personal, repo, and org precedence.
+- [AGENTS.md](https://agents.md) — vendor-neutral instruction file convention.

@@ -1,0 +1,66 @@
+---
+title: "Watch Your Plugins: The 300 Lines of Instructions You Didn't Know You Installed"
+date: 2026-12-21
+takeaway: "A plugin can add hundreds of always-on lines to your setup in one install; check what it injects before it competes with your own config."
+audience: developer
+---
+
+import MetricBarChart from '../../components/visuals/MetricBarChart.astro';
+
+Installing an AI plugin feels harmless. It's a one-click add, usually with a nice description. What I didn't consider was that it might change what the agent reads before I type anything.
+
+In my case, one plugin added roughly 300 lines of opinionated rules to my instruction stack. I never wrote them, and I only found them while auditing why the agent was behaving oddly.
+
+<MetricBarChart
+  kicker="Lines loaded before the first prompt (my setup)"
+  bars={[
+    { label: 'My personal CLAUDE.md', value: 200, display: '~200 lines', state: 'accent' },
+    { label: 'Plugin-injected instructions', value: 300, display: '~300 lines', state: 'warn' },
+    { label: 'Repo CLAUDE.md', value: 700, display: '~700 lines', state: 'muted' },
+  ]}
+  caption="The plugin was the second-largest layer, and the one I had written least of. Line counts, not tokens."
+/>
+
+## What a plugin actually is
+
+A plugin is a distribution package. It bundles skills, hooks, MCP servers, and sometimes instruction content so you can install them in one step. It doesn't give the agent a new capability; it delivers a set of existing ones.
+
+That matters because the pieces have very different costs:
+
+- **Skills** are cheap until used. Only a short name and description load by default.
+- **Hooks** run outside the model and cost almost nothing in context.
+- **MCP servers** add tool definitions to the session, a moderate cost.
+- **Always-on instructions** load on every turn, whether or not they're relevant.
+
+The last category is where I got caught. Whatever a plugin appends to the always-on layer competes with your own rules at full priority.
+
+## Why this is easy to miss
+
+Layers combine rather than replace each other. Claude Code concatenates its instruction files, Codex builds a single chain with a shared size budget, and Copilot passes personal, repo, and org instructions together. So an added layer doesn't announce itself. It just joins the pile. A plugin that tells the agent to "always challenge assumptions" will sit next to your file that says "be brief and decisive," and the model will try to honor both.
+
+Because I hadn't read the plugin's contribution, I couldn't know where it fought with my own setup.
+
+## A pre-install checklist
+
+Before enabling a third-party plugin, spend five minutes:
+
+1. **Read the manifest.** What does it bundle: skills, hooks, MCP servers, instructions?
+2. **Find the always-on parts.** Any text that's appended to your instruction layer, or rules registered to apply to every request, is the part to read closely.
+3. **Count the lines.** If it adds more than a tenth of your total budget, ask whether it's earning that.
+4. **Look for overlap.** Does it repeat something you already say, or contradict something you've decided?
+5. **Prefer on-demand.** If the same value could come as a skill that loads only when triggered, use that.
+
+And after installing, look at what the agent actually loads. Most tools can show you the active instruction context, or you can ask the agent to list the rules it's following and where each came from.
+
+## A rule of thumb
+
+Treat a plugin like a dependency, not a theme. You wouldn't add a package to your build without checking what it pulls in. Instructions are the same: you're allowed to read them, trim them, or turn the plugin off.
+
+The best plugin setups I've seen are the ones where someone knew exactly how many always-on lines it cost.
+
+## Primary Sources
+
+- [Claude Code plugins overview](https://code.claude.com/docs/plugins-overview) — what plugins bundle.
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — instruction files as context, and size guidance.
+- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` chain and shared size budget.
+- [Agent Skills specification](https://agentskills.io) — on-demand skill loading.

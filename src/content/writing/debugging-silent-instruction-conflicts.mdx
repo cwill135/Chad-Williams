@@ -1,0 +1,65 @@
+---
+title: "Debugging Silent Instruction Conflicts in CLAUDE.md"
+date: 2026-12-21
+takeaway: "When an agent ignores a rule you know you wrote, another layer probably told it the opposite; a four-step audit finds the conflict faster than rewording."
+audience: developer
+---
+
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+When an agent ignores a rule I know I wrote, I used to reword it, add emphasis, or put it in capital letters. It rarely worked, because the problem usually wasn't wording. Another rule, somewhere I wasn't looking, said the opposite.
+
+Instruction files aren't an override system. They stack, and the model sees every layer. If one says "ask before making changes" and another says "act autonomously, don't wait for confirmation," there is no error message. You just get inconsistent behavior.
+
+## The four-step audit
+
+<StepFlow
+  kicker="CLAUDE.md conflict audit"
+  steps={[
+    { title: 'Inventory layers', note: 'List every source: managed, personal, plugin, repo, local, nested.' },
+    { title: 'Diff duplicates', note: 'Find the same rule stated twice, in different words.' },
+    { title: 'Spot contradictions', note: 'Look for pairs that cannot both be true.' },
+    { title: 'Move procedures to skills', note: 'Shrink what stays always-on.' },
+  ]}
+  caption="Run it whenever behavior drifts, and after installing a plugin."
+/>
+
+### 1. Inventory the layers
+
+You can't find a conflict in a file you forgot existed. For Claude Code, that means your user-level file, the project file, any local file, nested rules loaded for specific directories, and anything a plugin contributes. For other tools, the equivalents are `AGENTS.md` at each directory level, `.cursor/rules`, and Copilot's repo and personal instructions.
+
+Ask the agent directly: *"List every instruction source you have loaded in this session and the line count of each."* For a stubborn case, have a second agent analyze the transcript and report which instructions shaped the first one's behavior. That is how I found my worst offender.
+
+### 2. Diff for duplicates
+
+Duplicates are the cheap win. Copy the layers into one scratch file and scan for the same idea stated twice. Keep the one in the layer that matches its scope and delete the rest. Every duplicate is wasted context, and, worse, two copies drift apart over time and become a contradiction.
+
+### 3. Spot contradictions
+
+Now read for pairs that can't both be true. The usual suspects are:
+
+- **Autonomy:** "ask first" against "just do it."
+- **Verbosity:** "explain everything" against "be terse."
+- **Tone:** "challenge my ideas" against "be decisive and practical."
+- **Tooling:** two different package managers, test runners, or formatters.
+
+For each pair, decide which is correct, delete the loser, and write down why. If both are true in different situations, say so in the rule itself: *"Ask before changes to shared config; proceed freely in `src/`."*
+
+Know which way your tool breaks ties. Codex puts nearer files later, so they take precedence. Copilot ranks personal instructions above repo ones. Claude Code loads more specific files later. Even so, no vendor promises perfect adherence on a long, mixed file, so don't rely on precedence to settle a conflict you can simply remove.
+
+### 4. Move procedures to skills
+
+Once the file is deduplicated, trim what's left. Anything that's a multi-step process for certain tasks becomes a skill, which loads only when needed. Anything that must happen every time becomes a hook or a linter, because instruction text is guidance, not enforcement.
+
+## A rule of thumb
+
+Keep a short "why" comment beside any rule that exists to override another. When you revisit the file in three months, you'll know whether it's still needed.
+
+Then re-run the audit on a schedule. Instruction stacks don't break all at once. They accumulate small contradictions until the agent seems to have a mind of its own.
+
+## Primary Sources
+
+- [Claude Code docs](https://code.claude.com/docs/best-practices) — instruction locations, loading, and size guidance.
+- [OpenAI Codex](https://developers.openai.com/codex) — how `AGENTS.md` files merge from root to working directory.
+- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — precedence across personal, repo, and org.
+- [Cursor rules](https://docs.cursor.com/context/rules) — scoped versus always-apply rules.

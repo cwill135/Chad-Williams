@@ -1,0 +1,119 @@
+---
+title: "Put Validation Steps Inside Your Plan—Because AI Can't Guess How Thorough to Be"
+date: 2026-12-22
+takeaway: "Should the agent run one unit test, a full typecheck, or an end-to-end suite? AI is terrible at guessing your bar for verification. Pointing your planning skill at repo-specific validation instructions takes the guesswork out of done."
+audience: developer
+---
+
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+Ask a coding agent to fix a date-formatting bug in a large TypeScript repo and watch what happens when it finishes editing.
+
+On Monday, it runs nothing at all and says *"This should fix the issue."*
+On Tuesday, it runs one narrow unit test, sees green, and misses a broken import three files away.
+On Wednesday, it kicks off the entire 12-minute end-to-end browser suite for a two-line CSS tweak.
+
+That inconsistency is not randomness—it is missing calibration. **AI has a hard time guessing how much you want to validate something.** Leave the verification bar out of your plan, and the model either under-checks (handing you broken code with complete confidence) or over-checks (burning tokens and wall-clock time running every heavy suite in the repo).
+
+The fix is simple and surprisingly high-leverage: **put validation instructions directly inside the plan, and point the plan at repo-specific verification rules** rather than improvising them at the end of the chat.
+
+## Why "Verify Your Work" Fails
+
+Every major coding-agent vendor—Anthropic, OpenAI, Google, Cursor, and GitHub Copilot—treats deterministic verification as the backbone of reliable agent execution. Yet most prompts still end with vague lines like *"make sure it works"* or *"add tests."*
+
+Vague verification fails for three predictable reasons:
+
+1. **Optimism bias in self-grading.** Anthropic's engineering notes highlight a consistent pattern: when you ask an LLM *"Are you done?"*, it skews strongly toward *"Yes."* Only hard external signals—non-zero exit codes, compiler diagnostics, failing assertions, or visual screenshots—reliably break that bias.
+2. **No knowledge of repo cost.** An agent does not automatically know which test command takes 400 milliseconds (`npm test -- date.spec.ts`) and which one spins up Docker, seeds a staging database, and takes nine minutes.
+3. **Late-stage amnesia.** If you only ask for validation *after* the code is already written, the agent has already made architectural choices that might be awkward to test—or already filled up its context window with edits and logs.
+
+When verification lives inside the plan *before* code is touched, the agent knows what "passing" looks like while it is designing the change.
+
+<StepFlow
+  kicker="Verification Loop Architecture"
+  steps={[
+    {
+      title: '1. Scoped Plan',
+      note: 'Lists target files, behavior change, and risk tier before any edit.',
+    },
+    {
+      title: '2. Repo Validation Ref',
+      note: 'Points to the repo’s exact check commands (unit, lint, build, or E2E).',
+    },
+    {
+      title: '3. Automated Check',
+      note: 'Runs the pinned command and enforces a stop-and-fix gate on failure.',
+    },
+    {
+      title: '4. Definition of Done',
+      note: 'Reports real command output and proof—never a guess or self-grade.',
+    },
+  ]}
+  caption="When the plan references repo-level validation instructions upfront, every slice ends in a repeatable, right-sized check."
+/>
+
+## Separate *How to Validate* from *What to Validate*
+
+A common mistake is copy-pasting the same 40 lines of build, lint, and test commands into every prompt or every single plan. That drifts the moment someone upgrades the test runner or adds a new CI step.
+
+Instead, split the responsibility cleanly across two layers:
+
+### Layer 1: Repo-Level Validation Reference (Single Source of Truth)
+Keep a short, canonical section in your repo instructions (`CLAUDE.md`, `AGENTS.md`, `.agents/rules/testing.md`, `.cursor/rules/validation.mdc`, or `.github/copilot-instructions.md`) that maps **change type → exact command**:
+
+```markdown
+## Validation Matrix
+- **Pure logic / helper:** `npm test -- <path>` (< 2s)
+- **Type or contract change:** `npm run check && npm test -- <path>` (< 15s)
+- **UI / Astro layout change:** `npm run build` + quick visual check
+- **Auth, billing, or DB schema:** `npm run check && npm test && npm run test:integration`
+- **Never run full E2E unless explicitly requested or touching checkout/login.**
+```
+
+Five lines. Every developer and every agent immediately knows the fast check, the medium check, and the heavy check—plus what *not* to waste time on.
+
+### Layer 2: Plan-Level Verification Block (Per Slice)
+In your planning skill, require every slice to reference that matrix and pin its exact command and expected proof:
+
+```markdown
+### Validation for Slice 2
+- **Risk tier:** Type + route contract (per `AGENTS.md` Validation Matrix)
+- **Commands:**
+  1. `npm run check`
+  2. `npm test -- src/routes/webhooks.test.ts`
+- **Stop-and-fix rule:** Do not start Slice 3 or declare done until both exit 0.
+- **Proof to return:** Last 10 lines of passing output + note of any skipped check.
+```
+
+That mirrors OpenAI Codex's `ExecPlans` pattern (per-milestone validation commands with a strict stop-and-fix gate) and Google Antigravity's Artifact verification model (mandating real logs or screenshots as proof rather than narrative assurances).
+
+## Cross-Vendor Mechanics Worth Using
+
+Every major platform gives you a clean home for this pattern:
+
+- **Claude Code:** Store the validation matrix in `CLAUDE.md` (or a path-scoped rule), require it in your planning skill, and optionally enforce critical checks with a deterministic **Stop hook** so the agent cannot exit a turn while tests are red.
+- **OpenAI Codex:** Declare the `ExecPlan` trigger in `AGENTS.md` and require every milestone in `PLANS.md` to carry its own terminal verification command before advancing.
+- **Google Antigravity:** Store testing rules in `.agents/rules/*.md` with proper YAML frontmatter (`trigger: glob` for test/UI paths or `always_on` for core build checks), and require proof artifacts (logs or screenshots) inside the walkthrough.
+- **Cursor:** Use `.cursor/rules/*.mdc` with `globs` (e.g., `src/api/**/*.ts`) so API validation rules only load when touching API code—keeping context lean while guaranteeing strict checks where they matter.
+- **GitHub Copilot:** Add your build/test/lint matrix to `.github/copilot-instructions.md` and path-specific `.github/instructions/*.instructions.md` (`applyTo`), which Copilot's `/plan` mode automatically inherits when generating implementation steps.
+
+## Right-Sizing Validation: Avoid Both Traps
+
+More validation is not always better. A good repo matrix protects you from two symmetric traps:
+
+- **Under-validating high-blast-radius changes:** Schema migrations, authentication middleware, and billing logic should never ship on "build passes." Pin integration tests or an independent reviewer/evaluator pass directly in the plan.
+- **Over-validating low-blast-radius changes:** Requiring a full integration suite and browser recording for a copy tweak teaches teams to ignore or bypass the validation rules altogether. Keep the default slice check under 15 seconds so agents actually run it every time.
+
+If an agent skips a check because the environment cannot run it (for example, sandbox permissions blocking a local server or external API), the plan should require it to **explicitly report what was skipped and why**—never silently mark it green. (For handling those environment blockers cleanly, see the companion post on documenting AI permission workarounds.)
+
+## The Bottom Line
+
+AI is great at executing checks you name, and terrible at inventing the exact bar inside your head. Move the validation matrix into your repo instructions, require every plan slice to cite the exact command for its risk tier, and treat passing exit codes—not confident summaries—as the only valid Definition of Done.
+
+## Primary Sources
+- [Anthropic — Claude Code Best Practices](https://code.claude.com/docs/best-practices) — Deterministic verification loops, skills, and Stop hooks.
+- [Anthropic Engineering — Effective Harnesses for Long-Running Agents](https://www.anthropic.com/engineering) — Why LLMs skew optimistic when self-grading and need hard signals.
+- [OpenAI — Codex Documentation](https://developers.openai.com/codex) — Per-milestone verification commands and stop-and-fix gates.
+- [Google — Antigravity Documentation](https://antigravity.google/docs) — `.agents/rules/` frontmatter triggers and proof artifacts.
+- [Cursor — Rules Documentation](https://docs.cursor.com/context/rules) — Glob-scoped `.mdc` validation rules.
+- [GitHub Copilot — Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — Build/test/lint Definition of Done in repo instructions.

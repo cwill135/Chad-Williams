@@ -1,0 +1,104 @@
+---
+title: "Document the Workarounds: Telling AI What It Doesn't Have Permission to Run"
+date: 2026-12-22
+takeaway: "Nothing wastes tokens faster than watching an agent hit a permission error, try four broken variations, and hallucinate a fix. One repo-level note—'you can't run X here; run Y instead'—saves hundreds of dead-end turns."
+audience: developer
+---
+
+import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
+
+Every developer who has spent real hours with a coding agent knows the exact sinking feeling of watching a **permission death spiral** unfold in real time.
+
+The agent wants to verify its change. It runs the standard command—say `npm run build` or `docker compose up` or `psql`. The sandbox blocks a write to `~/.config`, or denies port binding, or refuses network access.
+
+Instead of stopping, the agent treats the permission error like a code bug. It tries `sudo`. Blocked. It tries passing a random flag. Fails. It checks three unrelated config files, wonders if a dependency is corrupted, edits `package.json` to "fix" the environment, fails again, and finally gives up with a confused explanation—or worse, leaves a broken workaround in your diff.
+
+One of the highest-ROI habits I picked up in my first year going deep with AI is ridiculously simple: **document your repo's environment and permission workarounds directly where the agent reads instructions.** One line—*"You don't have permission to run X here; run Y instead"*—kills the entire retry loop on turn one.
+
+<ComparisonCard
+  kicker="Token & Reliability Impact"
+  left={{
+    label: 'Without Workaround Note',
+    items: [
+      'Runs standard command → hits sandbox/permission error',
+      'Retries 4 broken variations (sudo, flags, env guesses)',
+      'Reads unrelated config files chasing a phantom bug',
+      'Occasionally edits project config to "fix" a non-code issue',
+      'Burns 6,000–15,000 dead-end tokens before asking for help',
+    ],
+  }}
+  right={{
+    label: 'With 1-Line Repo Alternative',
+    items: [
+      'Reads repo note before executing the verification step',
+      'Skips the blocked command completely on turn one',
+      'Runs the sanctioned alternative cleanly in one pass',
+      'Leaves repo config untouched and diff spotless',
+      'Zero wasted retries; deterministic exit code every session',
+    ],
+  }}
+  caption="A single repo-level line replaces dozens of repeated retry loops across every developer and every future session."
+/>
+
+## Why Agents Loop So Hard on Permission Errors
+
+Models are trained to be relentlessly helpful problem-solvers. When a tool call returns a non-zero exit code, the model's default instinct is to diagnose and fix whatever caused the failure—because 90% of the time in coding benchmarks, a non-zero exit code *is* a code bug the model can fix.
+
+Environment and sandbox boundaries break that assumption:
+
+- **Permission failures look like syntax or config errors to an unbriefed agent.** A telemetry write failure to `$XDG_CONFIG_HOME` or an EPERM on a cached binary looks indistinguishable from a broken local install.
+- **Agents cannot see your security policy.** Unless you tell the model what is intentionally blocked (no outbound network in sandbox, no direct DB writes to staging, no writing outside the repo root), it assumes the restriction is accidental and tries to route around it.
+- **You pay the discovery tax in every new session.** Even if you teach the agent the workaround on Tuesday, Wednesday's fresh context window starts cold and walks straight into the same wall—unless the note lives in versioned repo docs (or a verified, promoted rule).
+
+## The Exact Anatomy of a Good Workaround Note
+
+Bad workaround notes are vague complaints: *"Tests sometimes fail in sandbox."* That gives the agent no alternative, so it still guesses.
+
+Good workaround notes follow a strict **three-part shape**: **Blocked action → Why (1 phrase) → Exact sanctioned alternative.**
+
+Here are real, high-mileage examples straight from day-to-day repos:
+
+```markdown
+## Environment & Permission Workarounds
+- **Astro build:** Telemetry/config writes to `~/.config` are blocked in sandbox.
+  Run: `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build`
+- **Database tests:** No access to shared dev DB (`localhost:5432`) in sandbox.
+  Run: `npm run test:sqlite` (uses ephemeral in-memory DB).
+- **Package installs:** No outbound network inside default sandbox.
+  Do not run `npm install`; ask the user before adding dependencies.
+- **Docker integration suite:** Docker daemon is unavailable in agent sandbox.
+  Skip locally, run `npm run test:unit`, and explicitly note E2E is deferred to CI.
+```
+
+Look closely at that last bullet. Sometimes there *is* no local alternative—and documenting **"skip X, run Y, and state that X was deferred to CI"** is just as valuable as a command swap. It stops the agent from stalling or fabricating a fake pass.
+
+## Where Workaround Notes Belong
+
+Because environment limits are shared by everyone working in the codebase, workaround notes almost always belong in **repo-scoped instruction files**—not buried in one developer's personal memory:
+
+| Tool | Best Home for Workaround Notes |
+| :--- | :--- |
+| **Claude Code** | Repo `CLAUDE.md` (short bullets under `## Environment`) |
+| **OpenAI Codex** | Repo `AGENTS.md` (paired with validation commands) |
+| **Google Antigravity** | `.agents/rules/*.md` (`always_on` for universal build quirks) or `AGENTS.md` |
+| **Cursor** | `.cursor/rules/environment.mdc` (`alwaysApply: true` if short) |
+| **GitHub Copilot** | `.github/copilot-instructions.md` |
+
+Keep each note **1–2 lines**. You are not writing a troubleshooting manual—you are placing a crisp road sign directly in front of the pothole. If a workaround gets fixed later (say, a toolchain upgrade removes the telemetry bug), delete the note in the same PR so you do not accumulate stale instructions.
+
+## Three Guardrails to Pair With Workarounds
+
+1. **Never document ways to bypass security.** Workaround notes should point to *sanctioned* alternatives (ephemeral DBs, disabled telemetry, offline flags, CI deferral)—never instructions to weaken permissions or disable auth checks.
+2. **Tell the agent when to stop and ask.** Add a simple fallback rule: *"If a command fails with `EPERM`, `EACCES`, or network errors and no workaround is listed here, stop and report the error—do not try `sudo` or modify system config."*
+3. **Promote the workaround the *second* time you hit it.** The first time an agent hits a sandbox quirk and you figure out the clean alternative, spend 20 seconds adding that line to `CLAUDE.md` or `AGENTS.md`. Every future session—and every teammate—gets the clean path for free.
+
+## The Bottom Line
+
+A coding agent does not know what it is forbidden to run, and it will happily burn 10,000 tokens proving it. Every repo has a handful of sharp edges around sandboxes, telemetry, databases, and permissions. Write the one-line alternative next to your validation commands, delete it when the quirk goes away, and watch your dead-end retry loops disappear.
+
+## Primary Sources
+- [Anthropic — Claude Code Best Practices](https://code.claude.com/docs/best-practices) — Documenting exact commands and environment constraints in `CLAUDE.md`.
+- [OpenAI — Codex Documentation](https://developers.openai.com/codex) — Repository `AGENTS.md` guidance for predictable execution environments.
+- [Google — Antigravity Documentation](https://antigravity.google/docs) — `.agents/rules/` configuration for local tool and verification rules.
+- [GitHub Copilot — Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — Centralizing repo environment and command instructions.
+- [AGENTS.md Open Standard](https://agents.md) — Shared convention for repo-level build, test, and environment guidance.

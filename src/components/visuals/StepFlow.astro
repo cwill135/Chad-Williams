@@ -13,7 +13,7 @@ const { steps, kicker, caption } = Astro.props;
 
 <figure class="my-8 not-prose">
   {kicker && <p class="mb-3 text-xs font-medium uppercase tracking-wider text-accent">{kicker}</p>}
-  <ol class="flex flex-col items-stretch gap-2 md:flex-row md:gap-0">
+  <ol class="flex list-none flex-col items-stretch gap-2 pl-0 md:flex-row md:gap-0">
     {steps.map((s, i) => (
       <>
         <li class="flex-1 rounded-lg border border-border bg-surface p-4">

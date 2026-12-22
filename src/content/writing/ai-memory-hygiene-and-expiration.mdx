@@ -1,0 +1,127 @@
+---
+title: "Memory Hygiene: Why Agent Memories Need Expiration Dates"
+date: 2026-12-22
+takeaway: "Treat persistent agent memory like a short-lived cache with citations and a TTL—not a permanent database. Verify claims against live code, expire unreinforced notes, and promote durable facts into Git."
+audience: developer
+---
+
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+Left alone, every persistent AI memory system turns into an append-only junk drawer.
+
+In my own workflows, the problem wasn't just that an agent occasionally saved a [premature wrong conclusion](/writing/the-ai-memory-trap)—it was that *nothing ever aged out*. A note saved during a sprint in October stayed loaded in December at the exact same priority as a genuine architectural rule. Multiply twenty sessions a week by a chatty auto-memory writer and you quickly end up paying a per-prompt token tax to feed your agent stale branch names, retired CLI flags, and half-true debugging folklore.
+
+Software engineers solved this problem decades ago in distributed systems: **any cache without an invalidation strategy and a Time-To-Live (TTL) eventually serves corrupted state.** Persistent agent memory is a cache sitting in front of a moving codebase. Until you give it citations, expiration dates, and a promotion path into version control, quality decays monotonically over time.
+
+## What GitHub Copilot got right about memory decay
+
+Most local coding agents still treat persistent memory as a flat markdown notepad: append lines when the model feels clever, preload the file on startup, and hope the human remembers to clean it up someday.
+
+Compare that with how **GitHub Copilot Memory** engineered its persistent repository memory lifecycle. Instead of assuming saved facts stay true forever, Copilot built three cache-hygiene primitives directly into the architecture:
+
+1. **Mandatory code citations at write time.** When a Copilot agent records a repository fact—say, that API version constants must stay synchronized across client and server—it doesn't just store prose. It attaches explicit file and line pointers (for example, `src/client/constants.ts:12` and `server/routes/api.go:8`).
+2. **Just-in-time (JIT) verification at read time.** Before applying a retrieved memory in a future session, the agent checks the cited files on the active branch. If `constants.ts` was refactored last week or the code at line 12 now contradicts the note, the agent discards or updates the stale memory *before* letting it steer edits.
+3. **Strict TTL expiration with active reinforcement.** Every stored fact carries a default **90-day expiration clock** (configurable by organization admins anywhere from **7 to 180 days**). Crucially, merely *reading* or injecting a memory does **not** reset its TTL—otherwise a frequently loaded bad memory would keep itself alive forever. Only actively re-validating the memory against current code upvotes and extends its lifetime; invalidated notes get downvoted and purged.
+
+Even if your daily driver is Claude Code, Windsurf, Cursor, OpenAI, or Antigravity—where local markdown files don't enforce automatic 90-day eviction out of the box—you can apply the exact same four-stage hygiene loop to keep your setup sharp.
+
+<StepFlow
+  kicker="The 4-Stage Agent Memory Hygiene Loop"
+  steps={[
+    { title: 'Gate capture', note: 'Block mid-debug guesses, one-off PR state, and secrets from persisting.' },
+    { title: 'Attach citations & TTL', note: 'Tag every saved note with a date, expiry window, and file:line pointer.' },
+    { title: 'Verify & prune stale entries', note: 'Drop expired notes and invalidate any claim whose cited file moved.' },
+    { title: 'Promote durable truth to Git', note: 'Graduate proven team facts to CLAUDE.md / SKILL.md and delete from scratch.' },
+  ]}
+  caption="Treat local auto-memory as a 30-to-60-day probationary cache, not a second unreviewed README."
+/>
+
+## Stage 1: Gate what enters memory in the first place
+
+The cheapest stale memory to clean up is the one never written. Most memory pollution comes from letting an agent summarize a messy session while hypotheses are still flying.
+
+Put three hard boundaries around memory writes:
+
+- **Never persist mid-investigation hypotheses.** While an agent is still diagnosing a failing build or flaky test, its working theories belong in the ephemeral chat transcript—not `MEMORY.md`. Only verified causes confirmed by a passing test or merged diff earn persistence.
+- **Isolate exploratory and untrusted sessions.** When you are prototyping a throwaway spike, evaluating an unfamiliar third-party repo, or running automated batch scripts, disable memory writes upfront. In Claude Code, set `export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in CI and throwaway shells; in ChatGPT, switch on **Temporary Chat** so hypothetical debates don't silently crystallize into permanent Saved Memories.
+- **Watch out for orphaned memories after deleting chats.** A subtle trap in platforms like ChatGPT is assuming that deleting a bad conversation deletes what the AI "learned" from it. According to OpenAI's documentation, **Saved Memories live separately from chat history**—deleting the originating thread leaves any extracted memory intact until you explicitly delete it in `Settings > Personalization > Memory` (or tell the model to forget it).
+
+## Stage 2: Format `MEMORY.md` entries like cache records, not diary entries
+
+If you use Claude Code, auto-memory writes to `~/.claude/projects/<project>/memory/MEMORY.md` (with optional topic files alongside it). Two architectural details in Claude Code's docs dictate how you should structure that folder:
+
+- Only the **first 200 lines (or 25 KB)** of `MEMORY.md` load automatically at session start.
+- `MEMORY.md` is meant to act as a **lean startup index**, while deeper notes live in sibling topic files (like `debugging.md` or `local-env.md`) read on demand.
+
+Left to its own prose style, an agent will write chatty three-sentence paragraphs without timestamps or proof—burning 15 lines on two facts and racing toward the 200-line truncation cliff.
+
+Fix this by enforcing a compact, citation-tagged format for any operational memory entry (you can drop a two-line formatting rule into your global `~/.claude/CLAUDE.md` so Claude writes memories this way automatically):
+
+```markdown
+# Project Operational Memory Index (Keep < 80 lines; prune expired entries)
+
+- [2026-12-22 | exp: 2027-02-22 | cite: package.json:24] Local integration tests fail under parallel Vitest workers due to shared SQLite lock; run `npm run test:serial` locally.
+- [2026-12-18 | exp: 2027-01-18 | cite: scripts/seed.ts:41] Sandbox has no AWS STS role for `db:seed:staging`; use `npm run db:seed:fixture`.
+- [2026-12-15 | exp: 2027-03-15 | ref: Linear ENG-402] Billing webhook v1 deprecation freeze active until Q1 cutover; see `memory/billing-cutover.md` only when touching `src/webhooks/`.
+```
+
+Notice what those three lines accomplish in barely 90 tokens:
+
+1. **Explicit `exp:` date:** Anyone (human or cleanup agent) can spot expired sprint context at a glance without archaeological detective work.
+2. **Explicit `cite: file:line` pointer:** Gives future sessions an instant verification target. If `package.json:24` no longer defines `test:serial`, the agent sees immediately that the workaround changed instead of hallucinating flags.
+3. **Progressive disclosure for deep notes:** Detailed migration context sits in `memory/billing-cutover.md`, costing zero tokens on unrelated frontend tasks.
+
+## Stage 3: Run a five-minute citation & TTL prune every two weeks
+
+Because local markdown memory stores in Claude Code, Windsurf (`~/.codeium/windsurf/memories/`), and legacy Gemini CLI (`~/.gemini/GEMINI.md`) do not run background garbage collection, give them an explicit five-minute sweep every other Friday—or immediately after any major refactor or dependency upgrade.
+
+First, inspect what is actually loading right now using `/memory` in Claude Code, `/memory show` in Gemini CLI, or Windsurf's Customizations panel. Then hand your current `MEMORY.md` (and any sibling memory files) to a clean session with this hygiene prompt:
+
+```text
+Review our persistent memory files against the current repository HEAD.
+For every entry:
+1. EXPIRED: Flag anything past its `exp:` date or tied to a merged PR / finished sprint.
+2. BROKEN CITATION: Read the cited `file:line` (or search the repo if uncited). Flag any memory whose cited file moved, changed behavior, or contradicts current code.
+3. DUPLICATE: Flag anything already covered in `./CLAUDE.md`, `AGENTS.md`, or `.claude/rules/`.
+4. PROMOTE: Identify verified facts that every teammate needs and draft a 1-line addition for `./CLAUDE.md` (or an on-demand `SKILL.md`), then remove them from local memory.
+
+Rewrite `MEMORY.md` under 60 lines keeping only verified, non-duplicate, active entries with `[YYYY-MM-DD | exp: YYYY-MM-DD | cite: path:line]`.
+```
+
+Running that single prompt routinely trims `MEMORY.md` by 50–75% in under two minutes—catching broken paths and stale flags *before* they quietly derail next week's feature work.
+
+## Stage 4: Promote durable facts to Git—and evict them from local memory
+
+The final step of memory hygiene is recognizing that **local agent memory should try to put itself out of a job**.
+
+Machine-local memory folders (`~/.claude/projects/...`, `~/.codeium/windsurf/memories/`) are invisible to your teammates and absent on fresh laptops or cloud devboxes. That is why Cursor moved away from opaque auto-memories toward Git-committed `.cursor/rules/*.mdc` files, and why Google Antigravity pairs workspace sessions with `/learn` flows that turn proven lessons into explicit rules or skills.
+
+Whenever a memory entry survives two weeks of real work and clearly applies to everyone touching the repository, graduate it to its permanent home—and **delete it from `MEMORY.md`** so you don't pay tokens twice or create future drift when the repo rule updates:
+
+| If the surviving memory is... | Promote it to... | Then in `MEMORY.md`... |
+| :--- | :--- | :--- |
+| A universal build/test command or sandbox permission workaround | Root `./CLAUDE.md` or `./AGENTS.md` (keep root under ~200 lines) | **Delete** |
+| A folder-specific gotcha (e.g., `src/webhooks/` or `migrations/`) | Scoped rule (`.claude/rules/*.md`, `.cursor/rules/*.mdc`, nested `AGENTS.md`) | **Delete** |
+| A multi-step operational recipe (release, migration, audit) | On-demand skill (`SKILL.md`) so it costs ~0 tokens until invoked | **Delete** |
+| A deterministic invariant that must *never* be violated | `PreToolUse` / `PostToolUse` hook, linter, or CI check | **Delete** |
+| Your personal machine path or local port override for this repo | Gitignored `./CLAUDE.local.md` (or keep as a cited local memory entry) | Keep 1 cited line |
+
+## Rules of thumb
+
+1. **No citation, no trust.** If a technical memory claims something about how your codebase works without pointing to a file, treat it as an unverified rumor until checked against `HEAD`.
+2. **Default every operational memory to a 30-to-90-day TTL.** Temporary project context should die automatically when the sprint ends; genuinely timeless project truths shouldn't stay trapped in a local scratchpad past 60 days anyway—they belong in Git.
+3. **Keep `MEMORY.md` under 80 lines.** Leaving >60% headroom below Claude Code's 200-line startup cutoff guarantees new notes never get silently truncated and baseline token overhead stays negligible.
+4. **Reading is not validating.** Just because an agent keeps repeating a saved fact every session doesn't mean the fact is still true. Re-verify against the code or let it expire.
+5. **Promotion requires deletion.** Copying a rule into `CLAUDE.md` while leaving the old phrasing in `MEMORY.md` plants tomorrow's [silent instruction conflict](/writing/debugging-silent-instruction-conflicts).
+
+For the full breakdown of why unmanaged agent memory fails in the first place, start with [The AI Memory Trap: Poisoned Context, Amnesia, and Silent Bloat](/writing/the-ai-memory-trap). For the non-technical executive guide to memory costs and governance, see [AI Memory Isn't Free—And Bad Memories Are Worse Than None](/writing/ai-memory-isnt-free).
+
+## Primary Sources
+
+- [GitHub Copilot Memory](https://docs.github.com/en/copilot/concepts/agents/copilot-memory) — code citations, just-in-time branch verification, voting reinforcement, and 90-day default TTL (7–180 day org retention).
+- [Claude Code Memory Documentation](https://code.claude.com/docs/en/memory) — `MEMORY.md` 200-line / 25 KB startup preload, sibling topic files, `/memory`, `CLAUDE.local.md`, and `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
+- [Claude Code Best Practices](https://code.claude.com/docs/best-practices) — keeping root `CLAUDE.md` under ~200 lines, `.claude/rules/` scoping, and hooks.
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — version-controlled `.cursor/rules/*.mdc` rules replacing opaque local auto-memories.
+- [Windsurf Cascade Memories & Rules](https://docs.windsurf.com/windsurf/cascade/memories) — managing local Cascade memories vs. shared `.windsurf/rules`.
+- [OpenAI Help Center](https://help.openai.com) — Saved Memories persisting independently of deleted chats, plus Temporary Chat isolation.
+- [Google Gemini CLI](https://geminicli.com/docs) & [Antigravity Documentation](https://antigravity.google/docs) — `/memory show` auditing and `/learn` promotion into rules and skills.

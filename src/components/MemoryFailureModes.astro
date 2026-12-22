@@ -1,0 +1,384 @@
+---
+interface Props {
+  mode?: 'developer' | 'stakeholder';
+  caption?: string;
+}
+const { mode = 'developer', caption } = Astro.props;
+const dev = mode === 'developer';
+
+const states = [
+  {
+    id: 'amnesia',
+    tab: '1. Amnesia',
+    badge: 'No memory saved',
+    tone: 'warn',
+    title: dev
+      ? 'No Memory: Re-paying the discovery tax every session'
+      : 'No Memory: Onboarding the same temp worker every morning',
+    summary: dev
+      ? 'Nothing persists across chats. Every new session greps the same folders, hits the same sandbox error, and burns ~4,500 tokens rediscovering how tests and auth work.'
+      : 'Every conversation starts with a blank slate. Teams pay over and over for the AI to re-read background context and re-learn basic business definitions.',
+    entries: dev
+      ? [
+          { tag: 'EMPTY', text: '(0 lines loaded — agent starts cold and greps repo from scratch)', status: 'muted' },
+        ]
+      : [
+          { tag: 'EMPTY', text: '(No saved context — user must re-explain team rules and definitions)', status: 'muted' },
+        ],
+  },
+  {
+    id: 'poisoned',
+    tab: '2. Poisoned',
+    badge: 'Unchecked auto-save',
+    tone: 'danger',
+    title: dev
+      ? 'Unchecked Memory: One premature conclusion derails future chats'
+      : 'Unchecked Memory: One wrong assumption becomes permanent "fact"',
+    summary: dev
+      ? 'In Session 2, the agent guesses wrong during debugging and saves that guess to MEMORY.md. Every later session trusts that bad note as ground truth and chases the wrong code path.'
+      : 'Early on, the AI jumps to a confident wrong conclusion from an outlier example and saves it. Every future report or workflow silently repeats that mistake at scale.',
+    entries: dev
+      ? [
+          { tag: 'SAVED S2 · UNVERIFIED', text: 'Auth refresh uses legacy /v1/session middleware (WRONG — moved to /v2/oauth)', status: 'danger' },
+          { tag: 'SAVED S4 · UNVERIFIED', text: 'Skip integration suite locally; mock DB always passes (hides real regressions)', status: 'danger' },
+        ]
+      : [
+          { tag: 'SAVED WK 1 · UNVERIFIED', text: 'Enterprise renewals always include a 20% discount (WRONG — was a one-off exception)', status: 'danger' },
+          { tag: 'SAVED WK 2 · UNVERIFIED', text: 'Churn risk only applies when NPS < 6 (ignores usage drop-offs)', status: 'danger' },
+        ],
+  },
+  {
+    id: 'bloat',
+    tab: '3. Append-Only Bloat',
+    badge: 'No cleanup or TTL',
+    tone: 'warn',
+    title: dev
+      ? 'Append-Only Memory: Silent prompt tax + 200-line truncation'
+      : 'Append-Only Memory: An unpruned junk drawer you pay to read daily',
+    summary: dev
+      ? 'Every chat appends 15–20 lines of one-off notes. Baseline tokens balloon every turn, stale notes contradict current code, and entries past line 200 silently drop out of startup.'
+      : 'Months of temporary project notes, old priorities, and conflicting preferences pile up with no expiration date—raising token costs while lowering accuracy.',
+    entries: dev
+      ? [
+          { tag: 'LINE 14 · 4 MOS OLD', text: 'Currently migrating billing table in PR #184 (merged 110 days ago)', status: 'warn' },
+          { tag: 'LINE 119 · STALE', text: 'Use Node 18 flag --experimental-fetch (repo upgraded to Node 22)', status: 'warn' },
+          { tag: 'LINE 218 · TRUNCATED', text: 'Critical new sandbox DB workaround... (dropped past 200-line startup cap!)', status: 'danger' },
+        ]
+      : [
+          { tag: 'NOTE #12 · Q1 LAUNCH', text: 'Prioritize beta waitlist messaging in all summaries (launch ended in Q2)', status: 'warn' },
+          { tag: 'NOTE #87 · CONFLICT', text: 'Keep executive briefs under 3 bullets vs. Note #142: Include full tables', status: 'warn' },
+          { tag: 'NOTE #205 · BURIED', text: 'Updated FY27 pricing tiers... (drowned out by 200 older notes)', status: 'danger' },
+        ],
+  },
+  {
+    id: 'curated',
+    tab: '4. Curated + TTL',
+    badge: 'Verified & expiring',
+    tone: 'accent',
+    title: dev
+      ? 'Curated Memory w/ TTL: Verified cache, durable facts promoted to Git'
+      : 'Curated Memory w/ TTL: Short-lived cache + owned team playbook',
+    summary: dev
+      ? 'Hypotheses never persist. Verified quirks carry file citations and a 30–90 day expiry; proven team rules graduate into versioned CLAUDE.md / AGENTS.md and get deleted from local memory.'
+      : 'Temporary context expires automatically unless re-verified. Durable business standards graduate into an owned, reviewed team handbook instead of hiding in personal AI memory.',
+    entries: dev
+      ? [
+          { tag: 'VERIFIED · TTL 60d · CITED', text: 'Local test DB requires npm run test:isolated (cited: package.json:18)', status: 'accent' },
+          { tag: 'PROMOTED → CLAUDE.md', text: 'OAuth /v2 refresh boundary graduated to repo docs; removed from scratch memory', status: 'accent' },
+        ]
+      : [
+          { tag: 'VERIFIED · EXPIRES 60d', text: 'Q4 board deck uses net retention formula v2 (cited: RevOps spec)', status: 'accent' },
+          { tag: 'PROMOTED → PLAYBOOK', text: 'Approved discount approval tiers moved to shared Sales Skill; scratch note cleared', status: 'accent' },
+        ],
+  },
+] as const;
+---
+
+<figure
+  class="mfm my-8 rounded-xl border border-border bg-surface p-5 sm:p-6 not-prose"
+  data-mfm
+  data-mode={mode}
+>
+  <div class="mfm-kicker">Interactive 4-State Simulator</div>
+  <div class="mfm-title">
+    {dev
+      ? 'How Agent Memory Behaves Across 20 Sessions'
+      : 'The Four Ways AI Memory Plays Out Over Time'}
+  </div>
+
+  <div class="mfm-tabs" role="tablist" aria-label="Memory strategy">
+    {states.map((s, i) => (
+      <button
+        type="button"
+        role="tab"
+        class:list={['mfm-tab', { 'is-active': i === 0 }]}
+        data-state-btn={s.id}
+        aria-selected={i === 0 ? 'true' : 'false'}
+      >
+        {s.tab}
+      </button>
+    ))}
+  </div>
+
+  <label class="mfm-slider">
+    <span>
+      {dev ? 'Simulate progression: Session' : 'Simulate usage over time: Conversation'}{' '}
+      <strong data-session-label>12</strong> of 20
+    </span>
+    <input type="range" min="1" max="20" value="12" step="1" data-session />
+  </label>
+
+  {states.map((s, i) => (
+    <div class="mfm-panel" data-state-panel={s.id} hidden={i !== 0}>
+      <div class="mfm-header">
+        <p class="mfm-panel-title">{s.title}</p>
+        <span class:list={['mfm-badge', `is-${s.tone}`]}>{s.badge}</span>
+      </div>
+      <p class="mfm-summary">{s.summary}</p>
+
+      <div class="mfm-store">
+        <div class="mfm-store-label">
+          {dev ? 'What sits in persistent memory' : 'What the AI carries into the conversation'}
+        </div>
+        <ul class="mfm-entries">
+          {s.entries.map((e) => (
+            <li class:list={['mfm-entry', `is-${e.status}`]}>
+              <span class="mfm-entry-tag">{e.tag}</span>
+              <span class="mfm-entry-text">{e.text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  ))}
+
+  <div class="mfm-meters">
+    <div class="mfm-meter-row">
+      <span>{dev ? 'Per-session token overhead (memory load + rework/re-discovery)' : 'Wasted AI effort per conversation (re-reading + fixing drift)'}</span>
+      <strong data-session-tax>4,500 tok</strong>
+    </div>
+    <div class="mfm-track">
+      <div class="mfm-fill is-warn" data-bar-fill style="width: 48%"></div>
+    </div>
+  </div>
+
+  <div class="mfm-readout">
+    <div>
+      <span class="mfm-label">{dev ? 'Cumulative overhead by this session' : 'Cumulative wasted budget so far'}</span>
+      <strong data-cum-tax>54,000 tok</strong>
+    </div>
+    <div>
+      <span class="mfm-label">{dev ? 'Memory size / startup status' : 'Stored memory health'}</span>
+      <strong data-mem-size>0 lines</strong>
+    </div>
+    <div>
+      <span class="mfm-label">{dev ? 'Accuracy & trust trajectory' : 'Output reliability'}</span>
+      <strong data-reliability>Repetitive & slow</strong>
+    </div>
+  </div>
+
+  <figcaption class="mfm-caption">
+    {caption ??
+      (dev
+        ? 'Illustrative per-session overhead across 20 sessions in the same repository (including baseline memory tokens, repeated repo discovery, or debugging poisoned assumptions).'
+        : 'Switch across the four memory patterns and drag the slider to see how costs and reliability compound over 20 conversations.')}
+  </figcaption>
+</figure>
+
+<style>
+  .mfm { color: var(--color-ink); font-family: var(--font-sans); }
+  .mfm-kicker { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-accent); }
+  .mfm-title { margin-top: 0.2rem; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; line-height: 1.25; }
+  .mfm-tabs { margin-top: 0.85rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; border-radius: 0.5rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.22rem; }
+  @media (min-width: 640px) {
+    .mfm-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .mfm-tab { cursor: pointer; border: 0; border-radius: 0.35rem; background: transparent; padding: 0.42rem 0.45rem; font-family: var(--font-sans); font-size: 0.76rem; font-weight: 500; color: var(--color-muted); transition: background-color 150ms ease, color 150ms ease; text-align: center; }
+  .mfm-tab:hover { color: var(--color-ink); }
+  .mfm-tab.is-active { background: var(--color-surface); color: var(--color-accent); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); font-weight: 600; }
+  .mfm-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+  .mfm-slider { margin-top: 0.85rem; display: grid; gap: 0.3rem; font-size: 0.8rem; color: var(--color-muted); }
+  .mfm-slider strong { color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  .mfm-slider input { width: 100%; accent-color: var(--color-accent); }
+
+  .mfm-panel { margin-top: 0.9rem; }
+  .mfm-panel[hidden] { display: none; }
+  .mfm-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .mfm-panel-title { font-size: 0.92rem; font-weight: 600; color: var(--color-ink); }
+  .mfm-badge { border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.7rem; font-weight: 600; }
+  .mfm-badge.is-warn { background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; }
+  .mfm-badge.is-danger { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .mfm-badge.is-accent { background: var(--color-accent-soft); color: var(--color-accent); border: 1px solid rgba(15, 118, 110, 0.25); }
+
+  .mfm-summary { margin-top: 0.45rem; font-size: 0.82rem; line-height: 1.55; color: #374151; }
+
+  .mfm-store { margin-top: 0.75rem; border-radius: 0.55rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.65rem 0.75rem; }
+  .mfm-store-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-muted); }
+  .mfm-entries { margin-top: 0.45rem; display: grid; gap: 0.4rem; list-style: none; padding: 0; }
+  .mfm-entry { display: flex; flex-direction: column; gap: 0.15rem; border-radius: 0.4rem; padding: 0.4rem 0.55rem; font-size: 0.76rem; border: 1px solid var(--color-border); background: var(--color-surface); }
+  @media (min-width: 640px) {
+    .mfm-entry { flex-direction: row; align-items: baseline; gap: 0.55rem; }
+  }
+  .mfm-entry-tag { flex-shrink: 0; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .mfm-entry-text { color: #374151; line-height: 1.4; }
+  .mfm-entry.is-muted .mfm-entry-tag { color: var(--color-muted); }
+  .mfm-entry.is-warn { border-color: #fde68a; background: #fffdf7; }
+  .mfm-entry.is-warn .mfm-entry-tag { color: #b45309; }
+  .mfm-entry.is-danger { border-color: #fecaca; background: #fffafa; }
+  .mfm-entry.is-danger .mfm-entry-tag { color: #b91c1c; }
+  .mfm-entry.is-accent { border-color: rgba(15, 118, 110, 0.28); background: #f7fefa; }
+  .mfm-entry.is-accent .mfm-entry-tag { color: var(--color-accent); }
+
+  .mfm-meters { margin-top: 0.85rem; }
+  .mfm-meter-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.78rem; color: var(--color-muted); }
+  .mfm-meter-row strong { font-size: 0.88rem; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+  .mfm-track { margin-top: 0.3rem; height: 0.65rem; border-radius: 999px; background: #f3f2ee; overflow: hidden; }
+  .mfm-fill { height: 100%; border-radius: 999px; transition: width 160ms ease, background-color 160ms ease; min-width: 4px; }
+  .mfm-fill.is-warn { background: #f59e0b; }
+  .mfm-fill.is-danger { background: #dc2626; }
+  .mfm-fill.is-accent { background: var(--color-accent); }
+
+  .mfm-readout { margin-top: 0.85rem; display: grid; grid-template-columns: 1fr; gap: 0.65rem; border-top: 1px solid var(--color-border); padding-top: 0.7rem; }
+  @media (min-width: 640px) {
+    .mfm-readout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .mfm-label { display: block; font-size: 0.7rem; color: var(--color-muted); }
+  .mfm-readout strong { font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+  .mfm-readout strong.is-warn { color: #b45309; }
+  .mfm-readout strong.is-danger { color: #b91c1c; }
+  .mfm-readout strong.is-accent { color: var(--color-accent); }
+
+  .mfm-caption { margin-top: 0.8rem; font-size: 0.75rem; line-height: 1.45; color: var(--color-muted); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mfm]').forEach((root) => {
+    const dev = root.dataset.mode !== 'stakeholder';
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-state-btn]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-state-panel]');
+    const slider = root.querySelector<HTMLInputElement>('[data-session]')!;
+    const sLabel = root.querySelector<HTMLElement>('[data-session-label]')!;
+    const sTax = root.querySelector<HTMLElement>('[data-session-tax]')!;
+    const cumTax = root.querySelector<HTMLElement>('[data-cum-tax]')!;
+    const memSize = root.querySelector<HTMLElement>('[data-mem-size]')!;
+    const rel = root.querySelector<HTMLElement>('[data-reliability]')!;
+    const bar = root.querySelector<HTMLElement>('[data-bar-fill]')!;
+
+    let state = 'amnesia';
+    const MAX_SESSION_TAX = 10000;
+
+    const calc = (st: string, n: number) => {
+      if (st === 'amnesia') {
+        const per = 4500;
+        return {
+          perSession: per,
+          cum: per * n,
+          lines: dev ? '0 lines' : '0 saved notes',
+          trust: dev ? 'Slow (re-discovers every chat)' : 'Slow (repeats onboarding)',
+          tone: 'warn',
+        };
+      }
+      if (st === 'poisoned') {
+        // Session 1 normal discovery, Session 2 saves bad memory, Sessions 3+ burn heavy rework chasing wrong premise
+        let cum = 0;
+        let per = 2800;
+        for (let i = 1; i <= n; i++) {
+          const step = i === 1 ? 3500 : i === 2 ? 4200 : 7800 + Math.min(i * 100, 1800);
+          cum += step;
+          if (i === n) per = step;
+        }
+        const linesCount = Math.min(18 + n * 6, 130);
+        return {
+          perSession: per,
+          cum,
+          lines: dev ? `${linesCount} lines (unverified)` : `${Math.ceil(linesCount / 6)} unverified claims`,
+          trust: n <= 2
+            ? (dev ? 'Premature guess saved' : 'Bad assumption saved')
+            : (dev ? 'Derailed (chasing false axiom)' : 'Compounding wrong answers'),
+          tone: 'danger',
+        };
+      }
+      if (st === 'bloat') {
+        // Growing append-only tax every session + drift once > 200 lines (around session 12)
+        let cum = 0;
+        let per = 1200;
+        for (let i = 1; i <= n; i++) {
+          const linesAtI = i * 18;
+          const baseLoad = linesAtI * 22;
+          const confusionPenalty = linesAtI > 200 ? (linesAtI - 200) * 18 : 0;
+          const step = 900 + baseLoad + confusionPenalty;
+          cum += step;
+          if (i === n) per = step;
+        }
+        const totalLines = n * 18;
+        const truncated = totalLines > 200;
+        return {
+          perSession: per,
+          cum,
+          lines: dev
+            ? (truncated ? `${totalLines} lines (>200 truncated!)` : `${totalLines} lines (growing)`)
+            : (truncated ? `${Math.ceil(totalLines / 5)} notes (overflowing!)` : `${Math.ceil(totalLines / 5)} notes (piling up)`),
+          trust: truncated
+            ? (dev ? 'Degraded + silent truncation' : 'Conflicted & losing new rules')
+            : (dev ? 'Drifting as bloat grows' : 'Rising cost, slower focus'),
+          tone: truncated ? 'danger' : 'warn',
+        };
+      }
+      // curated + TTL
+      let cum = 0;
+      let per = 650;
+      for (let i = 1; i <= n; i++) {
+        const step = i === 1 ? 3500 : i === 2 ? 1200 : 650;
+        cum += step;
+        if (i === n) per = step;
+      }
+      const activeLines = Math.min(20 + n * 4, 58);
+      return {
+        perSession: per,
+        cum,
+        lines: dev ? `~${activeLines} lines (<200 cap)` : `${Math.ceil(activeLines / 8)} verified notes`,
+        trust: dev ? 'High (cited + auto-expiring)' : 'High (verified & lean)',
+        tone: 'accent',
+      };
+    };
+
+    const render = () => {
+      const n = Number(slider.value);
+      sLabel.textContent = String(n);
+      const res = calc(state, n);
+
+      sTax.textContent = dev
+        ? `~${res.perSession.toLocaleString()} tok`
+        : `${(res.perSession / 1000).toFixed(1)}k tok overhead`;
+      cumTax.textContent = dev
+        ? `${res.cum.toLocaleString()} tok`
+        : `${Math.round(res.cum / 1000).toLocaleString()}k tok`;
+      memSize.textContent = res.lines;
+      rel.textContent = res.trust;
+
+      const pct = Math.min(100, Math.max(6, Math.round((res.perSession / MAX_SESSION_TAX) * 100)));
+      bar.style.width = `${pct}%`;
+      bar.className = `mfm-fill is-${res.tone}`;
+      cumTax.className = memSize.className = rel.className = `is-${res.tone}`;
+    };
+
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state = btn.dataset.stateBtn!;
+        btns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach((p) => {
+          p.hidden = p.dataset.statePanel !== state;
+        });
+        render();
+      });
+    });
+
+    slider.addEventListener('input', render);
+    render();
+  });
+</script>

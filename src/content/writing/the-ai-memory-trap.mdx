@@ -1,0 +1,103 @@
+---
+title: "The AI Memory Trap: Poisoned Context, Amnesia, and Silent Bloat"
+date: 2026-12-22
+takeaway: "Persistent agent memory looks like a free upgrade until you hit all three failure modes: save nothing and burn discovery tokens every chat, save everything and choke on append-only bloat, or let the model save one premature conclusion and watch it poison your next ten sessions."
+audience: developer
+---
+
+import MemoryFailureModes from '../../components/MemoryFailureModes.astro';
+
+The first time you turn on persistent memory in an AI coding agent, it feels like an obvious upgrade. Anyone who has spent ten minutes watching a fresh session re-grep the same folders, hit the same local test failure, and re-learn the same repository quirks wants the agent to just *remember* next time.
+
+During my first year going deep into AI coding workflows, I assumed turning memory on was pure upside. Instead, I ran headfirst into three distinct failure modes that form a nasty three-way trap:
+
+1. **Save nothing (Amnesia)**, and you pay the exact same discovery token tax over and over at the start of every session.
+2. **Let the agent save freely (Poisoned Context)**, and its tendency to jump to strong conclusions early means one wrong hypothesis gets written to disk and treated as gospel in future chats.
+3. **Accumulate memories without automated cleanup (Silent Bloat)**, and an ever-growing scratchpad quietly taxes every turn, dilutes instruction compliance, and overflows startup limits.
+
+Once you see how persistent memory actually works under the hood across Claude Code, GitHub Copilot, Cursor, Windsurf, OpenAI, and Google's CLI tooling, it becomes clear why every major vendor has been quietly redesigning—or outright removing—naive auto-memory.
+
+<MemoryFailureModes mode="developer" />
+
+## Failure Mode 1: Amnesia (the cold-start discovery tax)
+
+Stateless sessions fail predictably. Every time you open a fresh terminal or chat thread without persistent context, the agent has zero recollection that your integration tests require a local Docker flag, that `legacy-billing/` is dead code awaiting deletion, or that your sandbox lacks IAM permissions to seed against staging.
+
+So the agent burns its first six to ten tool calls exploring: listing directories, running `npm test`, failing on environment variables, grepping for helpers, and rediscovering facts you already paid 5,000 tokens to uncover yesterday. Across twenty sessions a week, that repeated cold-start discovery adds real latency, real cost, and unnecessary wear on your patience.
+
+Amnesia is the pain that pushes developers toward auto-memory—and also why simply disabling all persistence without putting crisp repo instructions in [`CLAUDE.md` or `AGENTS.md`](/writing/personal-vs-repo-claude-md) leaves money on the table.
+
+## Failure Mode 2: Poisoned memory (when premature conclusions become axioms)
+
+The second failure mode is far worse than amnesia, because amnesia only wastes tokens—it doesn't actively point the agent in the wrong direction.
+
+Modern coding models have a strong bias toward decisive synthesis. Halfway through debugging a thorny issue, an LLM will often latch onto a plausible hypothesis with total confidence: *"The token refresh bug occurs because `/v1/session` middleware strips custom headers,"* or *"Integration tests hang locally because Redis pooling must be bypassed with `--mock-cache`."*
+
+In a stateless session, if that mid-investigation guess turns out to be wrong twenty minutes later—or if you abandon the broken chat and start fresh—the bad hypothesis dies with the window.
+
+With auto-memory enabled, **the agent is its own note-taker**. If it writes that premature conclusion into persistent storage before you prove the real root cause, something subtle and destructive happens in your next session:
+
+- Session 3 loads the saved note inside its trusted startup context before reading a single file.
+- Because models weight injected system/memory blocks heavily as established first-party facts, the agent skips verifying `/v2/oauth` (where token refresh actually lives) and starts refactoring around the false `/v1/session` premise.
+- Worse, its subsequent edits and summaries reinforce the bad assumption—a feedback loop security researchers call **bootstrap poisoning** (or hallucinated drift).
+
+Security frameworks now track the malicious cousin of this exact bug under **OWASP ASI06 (Context & Memory Poisoning)**: if an agent reads an untrusted issue comment, dependency README, or web payload containing indirect prompt-injection text, auto-memory can persist that untrusted claim across future sessions long after the original tool output is gone. Whether the bad write came from an attacker or from Claude jumping to a hasty conclusion on Tuesday afternoon, the operational result is identical: you burn session after session fighting an invisible wrong axiom you didn't write.
+
+## Failure Mode 3: Silent bloat (the append-only junk drawer)
+
+Even if every single saved memory is accurate on the day it is written, codebases move and auto-memory defaults to **append-only**.
+
+Nobody notices twenty lines of learned notes in week one. By month three, without automated expiration or pruning, persistent memory accumulates a sedimentary stack of temporary PR notes, superseded Node flags, half-migrated folder paths, and one-off user nudges (*"give me a super terse diff right now"* saved permanently as *"user always wants minimal explanation"*).
+
+That pileup hurts you on three fronts simultaneously:
+
+1. **Permanent per-turn token overhead.** Unlike an on-demand [skill (`SKILL.md`)](/writing/how-to-structure-an-ai-skill) that only loads when triggered, injected startup memory rides along on every turn of every conversation—even when you are fixing a one-line CSS typo.
+2. **Attention dilution and silent contradictions.** As long-context recall research (*Lost in the Middle*, Liu et al., 2023) established, model adherence degrades in the middle of crowded prompt contexts. Worse, month-one memories eventually contradict month-three code or [`CLAUDE.md` rules](/writing/debugging-silent-instruction-conflicts), producing erratic compromises with zero error messages.
+3. **Hard truncation cliffs.** Platforms enforce quiet size ceilings to keep startup latency sane. In Claude Code, for example, **only the first 200 lines (or 25 KB)** of `MEMORY.md` are loaded automatically at session start. Once append-only notes push the file past line 200, your *newest* high-signal fixes at the bottom stop preloading entirely while stale four-month-old notes at line 15 keep occupying prime context.
+
+## How the major platforms handle (and diverged on) agent memory
+
+If persistent memory felt effortless on slide decks, real-world production pain has forced every major AI coding vendor to put guardrails around it—and their architectural choices diverge sharply:
+
+| Platform & Mechanism | Storage & Startup Cap | Drift & Bloat Guardrails |
+| :--- | :--- | :--- |
+| **Claude Code** — Auto Memory (`MEMORY.md` + topic files) alongside `CLAUDE.md` | Machine-local outside Git (`~/.claude/projects/<proj>/memory/`). Preloads **first 200 lines / 25 KB**. | Splits team truth (`CLAUDE.md`) from local scratch notes; inspect via `/memory` or disable via `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. **No automatic TTL.** |
+| **GitHub Copilot** — Copilot Memory (repo facts + user preferences) | Cloud-stored, strictly scoped per repository (enforces repo read/write permissions). | **Gold-standard verification:** saves `file:line` citations, verifies citations against the active branch before use, and expires after **90 days** (org-configurable **7–180 days**). |
+| **Cursor** — Versioned Rules (`.cursor/rules/*.mdc`) & `AGENTS.md` | Checked into Git under `.cursor/rules/` (`alwaysApply`, `globs`, or agent-requested). | **Removed native auto-memories** (around v2.1) after opaque local memories caused silent drift; favors PR-reviewed, glob-scoped rules. |
+| **Windsurf** — Cascade Memories alongside `.windsurf/rules` | Machine-local (`~/.codeium/windsurf/memories/`), auto-created or explicitly requested. | Workspace-scoped and editable in the Customizations UI, though unversioned unless manually promoted to `.windsurf/rules`. |
+| **OpenAI** — Saved Memories + Chat History (ChatGPT); `AGENTS.md` (Codex) | Account-level store in ChatGPT; Git-versioned `AGENTS.md` (32 KiB chain cap) in Codex. | Codex avoids opaque auto-memory in favor of repo files; ChatGPT offers **Temporary Chat** and **Projects** to isolate exploratory threads. |
+| **Google** — Legacy `save_memory` → Antigravity Workspace Knowledge & `/learn` | Legacy appended to `~/.gemini/GEMINI.md`; Antigravity scopes per workspace. | Eliminates cross-repo leakage from global appends; inspectable via `/memory show` and promoted via `/learn`. |
+
+Two patterns in that table deserve special attention:
+
+First, **Cursor's U-turn is a cautionary tale.** Cursor shipped automated background memories early, watched developers struggle with invisible state that couldn't be code-reviewed or shared cleanly across teammates, and deliberately stepped back to explicit, file-scoped `.mdc` rules and `AGENTS.md`.
+
+Second, **machine-local auto-memory creates "works on my agent" bugs.** Both Claude Code's `MEMORY.md` and Windsurf's Cascade Memories live in your home directory, *outside* Git. If your local agent learns a critical build workaround—or saves a poisoned architectural assumption—your teammates' agents don't share the fix, and CI won't reproduce your agent's odd behavior.
+
+## Where facts actually belong: a four-tier routing rule
+
+Escaping the memory trap doesn't mean turning off persistence everywhere and accepting amnesia. It means routing information by **how verified it is** and **who needs it**:
+
+1. **Mid-debugging hypotheses and one-off task state → Ephemeral chat or a disposable plan file.** Never let *"I think auth fails because of X"* or *"Currently refactoring PR #412"* enter persistent memory. Keep active task state in a scratch file you delete on merge, or isolate exploratory debugging in temporary/incognito sessions.
+2. **Personal style and cross-repo habits → Global user config (`~/.claude/CLAUDE.md` / Saved Memories).** Concise communication preferences, preferred shell tools, and personal editor shortcuts belong in one small, human-curated user file—not re-learned anew in fifty project folders.
+3. **Newly discovered local quirks & recent corrections → Short-lived project memory (`MEMORY.md`) as a staging cache.** Auto-memory shines when treated as a *probationary inbox*: a local sandbox quirk you hit today, an external dashboard URL, or a recent correction you gave the model. Keep it small (under ~80 lines), attach a file citation, and assume it expires.
+4. **Verified commands, permission workarounds, and architecture boundaries → Versioned repo files (`CLAUDE.md`, `AGENTS.md`, scoped rules, or `SKILL.md`).** The moment a learned fact proves true and helps every developer (or every future clone of the repo), promote it into Git where teammates can review it—and delete the duplicate note from local memory.
+
+## Rules of thumb
+
+1. **Treat auto-memory as an untrusted cache, never as source of truth.** When an agent starts insisting on an odd code path or obsolete flag on turn one, inspect `/memory` (or `~/.claude/projects/.../memory/MEMORY.md`) immediately—you probably have a poisoned note from a past session.
+2. **Disable auto-memory in CI, benchmarks, and untrusted repos.** Set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (or use Temporary Chat / isolated sandboxes) whenever an agent processes untrusted external inputs or runs automated jobs where hidden state drift ruins reproducibility.
+3. **Never let `MEMORY.md` approach the 200-line cliff.** If your startup memory exceeds 60–80 lines, half of it is either stale task residue that should be deleted or durable team knowledge that belongs in `CLAUDE.md` or a `SKILL.md`.
+4. **Correct bad conclusions before closing a debugging session.** If an agent spent thirty turns chasing a false lead before you found the real bug, check whether it quietly wrote the false lead to memory along the way.
+
+Knowing the three failure modes gets you out of the trap; keeping memory healthy week after week requires an explicit expiration and pruning workflow. That practical setup is covered next in [Memory Hygiene: Why Agent Memories Need Expiration Dates](/writing/ai-memory-hygiene-and-expiration)—and if you need to explain to leadership why "just make the AI remember everything" backfires on cost and accuracy, share [AI Memory Isn't Free—And Bad Memories Are Worse Than None](/writing/ai-memory-isnt-free).
+
+## Primary Sources
+
+- [Claude Code Memory Documentation](https://code.claude.com/docs/en/memory) — `CLAUDE.md` vs. Auto Memory (`MEMORY.md`), `~/.claude/projects/` storage, the 200-line / 25 KB startup cap, `/memory`, and `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
+- [GitHub Copilot Memory](https://docs.github.com/en/copilot/concepts/agents/copilot-memory) — repository vs. user memory, code citations, just-in-time branch verification, and 90-day TTL expiration (7–180 day org retention).
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — version-controlled `.cursor/rules/*.mdc` scoping and `AGENTS.md` persistence.
+- [Windsurf Cascade Memories & Rules](https://docs.windsurf.com/windsurf/cascade/memories) — workspace-local Cascade memories vs. deterministic `.windsurf/rules`.
+- [OpenAI Codex Documentation](https://developers.openai.com/codex) & [OpenAI Help Center](https://help.openai.com) — `AGENTS.md` project hierarchy, ChatGPT Saved Memories vs. Chat History, and Temporary Chat isolation.
+- [Google Gemini CLI Documentation](https://geminicli.com/docs) & [Google Antigravity Docs](https://antigravity.google/docs) — `/memory show` inspection, workspace knowledge scoping, and rule promotion.
+- [Lost in the Middle (Liu et al., 2023)](https://arxiv.org/abs/2307.03172) — U-shaped recall degradation across long prompt contexts.

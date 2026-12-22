@@ -1,71 +1,124 @@
 ---
 title: "Personal CLAUDE.md vs. Repo CLAUDE.md: Where to Draw the Line"
 date: 2026-12-21
-takeaway: "Your personal file should hold how you like to work, your repo file should hold what the project requires, and neither should contain the other."
+takeaway: "Your personal file is for how you work everywhere, the repo file is for non-obvious facts every teammate needs, and local overrides handle the intersection—mix them and you leak mistakes in both directions."
 audience: developer
 ---
 
 import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
 
-Your personal `CLAUDE.md` and your repo's `CLAUDE.md` solve different problems. When I mixed them up, I paid for it in two directions: personal quirks landed in files my teammates inherit, and project rules leaked into every other codebase I opened.
+When I first started leaning heavily into coding agents, I treated `CLAUDE.md` files like a scratchpad. Whenever the agent annoyed me or missed a step, I tossed a new bullet into whichever instruction file happened to be open. I didn't pay rigorous attention to what belonged in my global personal file versus the repository's shared file.
 
-## The one-line test
+That carelessness bit me in two directions—and contributed directly to [my 1,200-line `CLAUDE.md` pileup](/writing/the-1200-line-claude-md-disaster). Put personal working quirks into a shared repo file and you quietly hijack every teammate's sessions. Put project-specific assumptions into your personal `~/.claude/CLAUDE.md` and they leak into every other codebase you open for the next six months.
 
-Ask: *"If a different developer worked in this repo, would this still apply?"*
+Always-on configuration is genuinely powerful, which is why drawing clean boundaries between scopes matters so much. Once you know the four places a rule can actually live—and the surprising ways different tools prioritize conflicts—sorting them takes minutes.
 
-- **Yes:** it's a project fact. It goes in the repo file, committed, so everyone's agent gets it.
-- **No, it's about me:** it goes in my personal file (`~/.claude/CLAUDE.md`), which loads in every repo I touch.
-- **It's about me, in this one repo:** use the local file (`CLAUDE.local.md`), and add it to `.gitignore`.
+## The two-question boundary test
+
+Before adding any line to an always-on instruction file, run it through two quick questions:
+
+1. **"If another engineer on my team worked in this repository tomorrow, should their agent follow this rule too?"**
+   - **Yes** → It is a **repository fact**. Commit it to the repo's `./CLAUDE.md` (or `AGENTS.md` / `.github/copilot-instructions.md`) and review it in pull requests like production code.
+2. **"If I switch to a completely different repository this afternoon, do I still want this rule active?"**
+   - **Yes** → It is a **personal workflow habit**. Put it in `~/.claude/CLAUDE.md` (or `~/.codex/AGENTS.md` / `~/.gemini/GEMINI.md`).
+   - **No—it's just for me, inside this one repo** → Put it in **`./CLAUDE.local.md`** (gitignored) or Codex's **`AGENTS.override.md`**.
+
+That third bucket—the **local personal override**—is the escape hatch most developers overlook. If your local sandbox uses a custom database port, a personal scratch script, or temporary debugging flags that shouldn't pollute git for your team *or* follow you into other repos, `CLAUDE.local.md` (already added to `.gitignore`) is built specifically for it.
 
 <ComparisonCard
   kicker="What goes where"
   left={{
-    label: 'Personal CLAUDE.md (every repo)',
+    label: 'Personal CLAUDE.md (~/.claude/)',
     items: [
-      'How you like answers: short, trade-offs first',
-      'Habits that follow you: explain before editing',
-      'Editor, shell, and tooling preferences',
-      'Communication style and tone',
-      'Keep it small: it is paid for in every project',
+      'Communication style: concise answers, trade-offs before large diffs',
+      'Universal habits: ask before destructive git or filesystem commands',
+      'Personal shell, editor, and OS environment notes (e.g., macOS zsh, nvm paths)',
+      'Zero framework, package-manager, or repo architecture assumptions',
+      'Target size: ~30–60 lines (paid for in every repo you ever open)',
     ],
   }}
   right={{
-    label: 'Repo CLAUDE.md (this project)',
+    label: 'Repo CLAUDE.md (committed to git)',
     items: [
-      'Build, test, and lint commands',
-      'Architecture facts and no-go directories',
-      'Style bans the whole team agrees on',
-      'Gotchas the agent cannot infer from code',
-      'Reviewed in pull requests like any other code',
+      'Exact build, test, typecheck, and validation commands',
+      'Permission workarounds ("cannot run X here; run Y instead")',
+      'Non-obvious architectural boundaries and legacy no-go folders',
+      'Team conventions that intentionally differ from framework defaults',
+      'Target size: under ~150–200 lines; PR-reviewed with an owner',
     ],
   }}
-  caption="Personal = how I work. Repo = what the project needs."
+  caption="Personal = how you operate across every codebase. Repo = operational truths of this codebase that cannot be guessed from reading source files."
 />
 
-## What leaks in each direction
+## What bidirectional leakage looks like in practice
 
-**Personal rules in the repo** pollute the team. If I commit "always be skeptical and push back on my requests" because it's my taste, everyone's agent now behaves that way. Teammates may never read the file, and I've learned the hard way that a file nobody reads still runs on every prompt.
+### 1. Personal preferences leaking into the repo file
+I ran straight into the receiving end of this in a machine learning repo. Someone had baked roughly 700 lines of persona and debate instructions into the repository's `CLAUDE.md`—telling the agent to challenge assumptions, argue pushback, and stay ultra-conservative. When I tried building a subscription renewal model, the agent wasted turn after turn arguing about whether historical data should be used to predict future renewals instead of helping me build the pipeline.
 
-**Repo rules in the personal file** are quieter. A line like "use `pnpm`, never `npm`" in my global file is wrong in half my projects. The agent follows it anyway, because it can't know the rule was meant for one repo.
+Tone, Socratic pushback, explanation length, and conversational persona are **individual cognitive preferences**, not repository invariants. Committing them to `./CLAUDE.md` forces every engineer on the team to fight someone else's preferred personality—often without realizing why, because teammates rarely read a 700-line markdown file before starting feature work.
 
-## How the layers combine
+### 2. Project rules leaking into your personal file
+Leakage in the opposite direction is quieter. Suppose you spend two months in a pnpm-and-Vitest monorepo and add *"Always use `pnpm test`, prefer functional components with Zustand, and never use default exports"* to `~/.claude/CLAUDE.md`. Next quarter you jump into an Astro site using `npm` or a Python data service, and those tokens still load on turn one—nudging the agent toward the wrong package manager or fighting the new repo's export conventions.
 
-None of this is an override system. Claude Code concatenates the layers, with more specific files loaded later. Codex also concatenates from the repo root down to your working directory, and nearer files win on conflict. GitHub Copilot goes the other way: personal instructions outrank repo instructions, which outrank organization ones. So where a rule lives decides who wins a conflict, and that differs by tool. Don't assume.
+Because your global personal file taxes every single prompt across every project on your machine, it should hold the strictest bar of all: if a line mentions a specific library, directory path, or repo script, it almost certainly doesn't belong there.
 
-Either way, the model sees all of it. A contradiction between your global file and a repo file doesn't get resolved by the tool; it gets resolved by whatever the model happens to weigh more.
+## What actually earns its keep in a repo `CLAUDE.md`
+
+Anthropic's documentation advises keeping root `CLAUDE.md` files under roughly **200 lines** and leaving out anything the agent can easily discover on its own. In my first year working deeply with coding agents, three specific categories proved worth every token in a repo file:
+
+1. **Explicit validation bars and commands.** Coding agents have terrible intuition for how thoroughly you want a change verified—should they run one unit test, a typecheck, a telemetry-disabled production build, or nothing? Writing the exact command (`ASTRO_TELEMETRY_DISABLED=1 npm run build`) eliminates guesswork.
+2. **Permission and sandbox workarounds.** Nothing torches tokens faster than watching an agent hit a permission error, try four broken flag variations, and improvise a bad workaround. One explicit repo line—*"You don't have permission to run X directly in this environment; run Y instead"*—saves dozens of dead-end tool calls.
+3. **Deliberate departures from convention.** You don't need to paste a directory tree (the agent can list files in milliseconds) or write *"follow clean TypeScript practices."* You *do* need to write *"Legacy billing v1 lives in `src/billing-legacy/`; never modify it—all active endpoints live in `src/v2/billing/`."*
+
+Here is how clean separation looks side by side:
+
+```markdown
+# ~/.claude/CLAUDE.md (Personal — ~35 lines)
+- Keep explanations concise. State key trade-offs in 2-3 bullets before multi-file refactors.
+- Never run `git push --force` or delete untracked directories without asking first.
+- Local shell is macOS zsh; Node binaries live under `~/.nvm/versions/node/` if missing from non-interactive PATH.
+```
+
+```markdown
+# ./CLAUDE.md (Repo — shared team facts)
+## Build & Validation
+- Validate changes with `npm run typecheck && npm run test:unit`.
+- Dev server must start in background mode: `astro dev --background` (stop via `astro dev stop`).
+
+## Environment Workarounds
+- Local sandbox has no outbound network or DB admin role: never run `npm run db:migrate:prod`; test schema changes with `npm run db:check:local`.
+
+## Architecture Gotchas
+- `dist/` and `src/generated/` are build artifacts—never edit by hand.
+```
+
+And what if your repo genuinely has domain-specific rules for API routes, database migrations, and Playwright tests that would push `./CLAUDE.md` past 200 lines? Use **progressive disclosure inside the repo** instead of stuffing the root file:
+
+- **Claude Code:** `.claude/rules/database.md` scoped with glob patterns, or nested subdirectory `CLAUDE.md` files that only load when those folders are touched.
+- **Cursor:** `.cursor/rules/*.mdc` with `alwaysApply: false` and `globs: "prisma/**"`.
+- **GitHub Copilot:** `.github/instructions/tests.instructions.md` using `applyTo: "**/tests/*.spec.ts"` frontmatter.
+- **Multi-step workflows** (release checklists, PR templates, incident triage): move them out of instruction files altogether into on-demand **skills** (`SKILL.md`).
+
+## Watch out: precedence flips depending on your tool
+
+Many engineers assume *"repo instructions always override personal instructions"* (or vice versa). In reality, major tools disagree on tie-breaking:
+
+- **Claude Code & OpenAI Codex (specific / nearer wins):** Files concatenate from broadest scope down to narrowest scope (`~/.claude/CLAUDE.md` → `./CLAUDE.md` → `./CLAUDE.local.md`, or `~/.codex/AGENTS.md` → repo root → `cwd`). Instructions closer to your active working directory appear later in the prompt chain and take priority on conflicts. (In Codex, `AGENTS.override.md` goes further and completely replaces `AGENTS.md` within that same directory, subject to Codex's cumulative 32 KiB `project_doc_max_bytes` cap.)
+- **GitHub Copilot (personal wins!):** Copilot explicitly documents the reverse priority order: **Personal > Repository > Organization**. By design, an individual's personal Copilot instructions outrank `.github/copilot-instructions.md` and enterprise defaults.
+
+More importantly, **every vendor passes the combined layers into the LLM's context window together.** As GitHub's own documentation warns, when conflicting instructions sit in the same prompt—especially inside long or vague files—the model can still blend them unpredictably instead of cleanly obeying a hierarchy. Precedence is a tie-breaker of last resort, not a substitute for putting rules in the right file.
 
 ## Rules of thumb
 
-- **Don't duplicate across layers.** If it's in the repo file, delete it from your personal file.
-- **Keep both files lean.** Anthropic's guidance is under about 200 lines each, and your personal file is the one that taxes every project.
-- **Read the repo file before you work in it.** You inherit whatever's there.
-- **Move procedures out.** Multi-step workflows belong in skills regardless of which layer they started in.
-
-A good personal file is a few dozen lines about you. A good repo file is the minimum the project needs. If either one needs a table of contents, it's carrying something that should be somewhere else.
+1. **Add lines empirically, not preemptively.** Only add a repo rule after an agent repeats a mistake, a PR catches a non-obvious convention miss, or you hit a recurring permission workaround.
+2. **Never duplicate across personal and repo files.** Duplicate rules inevitably drift apart over time and turn into silent contradictions (see [Debugging Silent Instruction Conflicts](/writing/debugging-silent-instruction-conflicts)).
+3. **Use `CLAUDE.local.md` (gitignored) for single-repo personal quirks.** Keep your global `~/.claude/CLAUDE.md` completely project-agnostic.
+4. **Review repo `CLAUDE.md` diffs like code.** If a PR adds personal tone preferences or a 90-line procedural runbook to `./CLAUDE.md`, redirect them to `~/.claude/CLAUDE.md` or a `SKILL.md` file before merging.
 
 ## Primary Sources
 
-- [Claude Code docs](https://code.claude.com/docs/best-practices) — file locations and loading order.
-- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` layering from root to working directory.
-- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — personal, repo, and org precedence.
-- [AGENTS.md](https://agents.md) — vendor-neutral instruction file convention.
+- [Claude Code Best Practices](https://code.claude.com/docs/best-practices) — Managed, User, Project, Local (`CLAUDE.local.md`), and `.claude/rules/` scopes plus ~200-line guidance.
+- [OpenAI Codex Documentation](https://developers.openai.com/codex) — `AGENTS.md` and `AGENTS.override.md` hierarchy from `$CODEX_HOME` to `cwd`.
+- [GitHub Copilot Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — Personal > Repository > Organization precedence and `applyTo` path-specific files.
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — Global vs. glob-scoped `.cursor/rules/*.mdc` configuration.
+- [Google Gemini CLI Documentation](https://geminicli.com/docs) — Global, workspace, and just-in-time subdirectory `GEMINI.md` loading.

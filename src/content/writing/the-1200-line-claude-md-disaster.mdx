@@ -1,60 +1,98 @@
 ---
 title: "The 1,200-Line CLAUDE.md Disaster (And How I Didn't Notice It Happening)"
 date: 2026-12-21
-takeaway: "Three layers of always-on instructions quietly stacked to 1,200 lines in my setup; the fix wasn't better wording, it was moving most of it out of the always-on path."
+takeaway: "Three reasonable layers of always-on instructions quietly stacked to 1,200 lines in my setup; the fix wasn't tighter wording, it was moving procedures, guardrails, and plugin bloat out of the always-on path."
 audience: developer
 ---
 
 import InstructionBloatStack from '../../components/InstructionBloatStack.astro';
 
-I thought I had a clean AI setup. Then I audited what the agent was actually reading at the start of a session and counted.
+I thought I had a clean AI setup. I hadn't pasted giant manuals into my prompts, and my own global `CLAUDE.md` felt reasonable whenever I glanced at it.
 
-- My personal `CLAUDE.md`: about 200 lines.
-- A plugin I'd installed: about 300 more lines, added without my attention.
-- The repo I was working in: about 700 lines.
+What finally forced me to audit the whole stack was a frustrating stretch in a machine learning repository. I was building a subscription renewal model, and my coding agent kept refusing to make practical progress. Every turn, it pushed back on the premise that I was using past customer data to predict future renewals. That isn't a methodological flaw. That is literally what machine learning is.
 
-That is 1,200 lines of instructions before I typed a word, with many duplicates and several outright contradictions. Nobody wrote a 1,200-line file. Three reasonable decisions made by three different parties just added up.
+Rewording my prompt didn't fix it. Asking the agent to stop lecturing and write the code barely lasted two turns. I only figured out what was happening when I spun up a second, separate agent, handed it the conversation transcript, and asked it to explain which loaded instructions were driving the first agent's behavior.
+
+That audit led me to count everything my session was actually loading before I typed a single word:
+
+- **My personal `~/.claude/CLAUDE.md`:** roughly 200 lines of habits, preferences, and notes I had accumulated over months.
+- **A third-party plugin I had installed:** roughly 300 lines of opinionated workflow and persona rules that had been quietly added to my `CLAUDE.md` setup without me paying attention.
+- **The repository's `CLAUDE.md`:** roughly 700 lines I hadn't written and hadn't read, instructing the agent to argue, challenge assumptions aggressively, and behave with extreme conservatism.
+
+Between the three, I was feeding the model **1,200 lines of instructions** on turn zero, packed with duplicate directives and outright contradictions. Always-on configuration is crazy powerful, which is why everybody reaches for it—and why it turns into a double-edged sword faster than almost any other part of an AI workflow.
 
 <InstructionBloatStack />
 
-## Why you don't notice
+## Why a 1,200-line pileup is invisible from the inside
 
-Each layer looked fine on its own. My file was mine. The repo file belonged to the team. The plugin was supposed to help. And the layers don't override each other: Claude Code concatenates user, project, and local files into one context, and Codex does the same walking from the repo root down to your working directory. Copilot is explicit that personal, repository, and organization instructions all get passed along. When two of them disagree, the model has to pick, and it doesn't tell you which one it picked.
+Nobody sat down and authored a 1,200-line file. Three different actors—me, a plugin author, and a teammate who set up the repo—each made locally reasonable decisions in isolation.
 
-The symptom isn't an error. It's an agent that is a little off. It hedges, ignores a rule you're sure you wrote, or acts like a different tool than the one you configured.
+The trap is architectural: **instruction layers concatenate; they don't replace each other.**
 
-## What the vendors actually say
+- In **Claude Code**, launching a session reads managed enterprise policy (if present), your global `~/.claude/CLAUDE.md`, the repository's `./CLAUDE.md` (or `.claude/CLAUDE.md`), and any gitignored `./CLAUDE.local.md`, stitching them into the active context together.
+- In **OpenAI Codex**, the runner starts at `~/.codex/AGENTS.md` and walks from the Git root down to your current working directory, concatenating one `AGENTS.md` (or `AGENTS.override.md`) per folder along the path.
+- In **Google's Gemini CLI**, `~/.gemini/GEMINI.md`, the workspace root `GEMINI.md`, and just-in-time subdirectory files merge into a single hierarchical prompt.
+- In **GitHub Copilot**, personal, repository (`.github/copilot-instructions.md`), and organization custom instructions are all passed to the model together.
 
-The guidance is surprisingly consistent:
+There is no compiler warning when line 110 of your personal file says *"be concise and move fast"* while line 480 of a plugin says *"run a five-stage Socratic critique first"* and line 920 of the repo file says *"challenge every modeling assumption before writing code."* You don't get an error stack trace. You get an agent that feels subtly broken—hedging on basic requests, burning extra turns, and ignoring rules you *know* you wrote.
 
-- Anthropic recommends keeping each `CLAUDE.md` under roughly 200 lines, noting that adherence drops as files grow. It also stresses that these files are context, not enforcement.
-- Codex caps the combined `AGENTS.md` chain at 32 KiB by default. A huge root file can eat the budget and cause nested files to be silently dropped.
-- Cursor suggests keeping individual rules under about 500 lines and using "Always Apply" sparingly.
+Even modularizing a giant file with `@path/to/file.md` imports doesn't save you. Both Claude Code and Gemini CLI support `@file` imports to split up big markdown files, which is great for human readability—but those imports expand recursively and inline at session launch. Five 240-line imported files still put 1,200 lines into your context window on every prompt.
 
-Different numbers, same message: always-on space is scarce, so spend it on things every task needs.
+## The double tax: token burn and "Lost in the Middle"
 
-## The fix: route, don't rewrite
+Bloated always-on files hurt you twice—once on your bill and once on accuracy.
 
-My first instinct was to reword everything more tightly. That's the wrong lever. The lines were in the wrong place, so I sorted them with the same questions I use in [which mechanism to pick](/writing/claude-md-skills-plugins-hooks-mcp):
+First, every line in an always-on instruction file is paid for on **every turn of every session**, even when you ask a three-line question about a bash flag. Even with vendor prompt caching softening repeated prefix costs during rapid back-and-forth turns, those tokens permanently reduce the working room available for your actual codebase, test output, and diffs.
 
-1. **Must happen every time?** Make it a hook or a linter rule, not a sentence.
-2. **A procedure for certain tasks?** Move it into a skill so only its description loads by default.
-3. **Duplicated in two layers?** Keep it in the one that matches its scope and delete the other.
-4. **Contradicted elsewhere?** Decide which side is right, then remove the loser.
-5. **Plugin adding always-on text?** Check what it injects, and trim or disable what you don't need.
+Second, long instruction blocks degrade adherence. The *"Lost in the Middle"* research (Liu et al., 2023) showed that language models follow a U-shaped recall curve over long inputs: information at the very beginning and very end gets strong attention, while details buried in the middle lose reliability. When 1,200 lines of mixed imperatives sit above your conversation, the rules in the middle blur into background noise, and contradictory rules increase output variance from turn to turn.
 
-What survived was build commands, hard "never do X" rules, and a few non-obvious gotchas. That fit comfortably under 250 lines.
+## What the official vendor docs actually recommend
+
+Once I went back to the primary documentation across the major coding agents, the consensus was blunt—and much stricter than how most teams actually use these files:
+
+| Platform | Always-On File | Stated Limit / Guardrail | Built-In Escape Hatch |
+| :--- | :--- | :--- | :--- |
+| **Claude Code** | `CLAUDE.md` | Keep each root file **under ~200 lines**; longer files reduce adherence | Path-scoped `.claude/rules/*.md` globs, on-demand `SKILL.md`, deterministic hooks |
+| **OpenAI Codex** | `AGENTS.md` | Hard **32 KiB** cumulative cap (`project_doc_max_bytes`) across the whole chain | Nested folder `AGENTS.md` + `SKILL.md` skills |
+| **Cursor** | `.cursor/rules/*.mdc` | Keep individual rules **under ~500 lines**; minimize `alwaysApply: true` | Glob-attached rules (`globs`) and agent-requested rules (`description`) |
+| **GitHub Copilot** | `copilot-instructions.md` | Keep repo-wide instructions concise; long/vague rules blend unpredictably | `.github/instructions/*.instructions.md` scoped via `applyTo` globs |
+
+Codex's 32 KiB cap illustrates a failure mode worth calling out even if you mostly use Claude: `project_doc_max_bytes` is a **single shared byte counter** decremented from root down to your working directory. If an oversized root file eats the 32 KiB budget, Codex silently stops adding files—meaning the hyper-specific instructions in `services/billing/AGENTS.md` closest to the code you're editing get starved out completely.
+
+And Anthropic emphasizes one more boundary that would have saved me weeks: **`CLAUDE.md` is advisory context, not enforced configuration.** If a rule cannot tolerate exceptions, prose is the wrong mechanism.
+
+## How I cut 1,200 lines down to under 250: route, don't rewrite
+
+My first impulse was to edit the 1,200 lines for brevity—tightening sentences and deleting adjectives. That is a trap. Tighter prose still leaves procedures, personal habits, and compliance checks sitting in the always-on path.
+
+Instead, I routed every block through five questions (the same framework from [which configuration mechanism to use](/writing/claude-md-skills-plugins-hooks-mcp)):
+
+1. **Must this happen every single time without exception?** Move it out of markdown and into a deterministic **hook** (`PreToolUse` / `PostToolUse` in `.claude/settings.json`), linter, or pre-commit check. "Always run Prettier" and "never edit `.env`" became code, costing zero prompt tokens.
+2. **Is this a multi-step workflow only needed for specific tasks?** Move it into a **skill** (`SKILL.md`). Under progressive disclosure (covered in [How to Structure an AI Skill](/writing/how-to-structure-an-ai-skill)), only a ~60–100 token `name` and `description` load at startup; the 300-line release, migration, or modeling playbook stays on disk until triggered.
+3. **Does this only apply to one folder or file type?** Move it into path-scoped rules (`.claude/rules/`, Cursor `globs`, Copilot `applyTo`, or a subdirectory file) so database migration rules don't load while editing CSS.
+4. **Is this duplicated or contradicted across personal, plugin, and repo layers?** Pick one owner, delete the duplicate, and trim or uninstall the plugin's injected prose (more on that in [Watch Your Plugins](/writing/watch-your-ai-plugins-hidden-instructions) and [Debugging Silent Instruction Conflicts](/writing/debugging-silent-instruction-conflicts)).
+5. **Can the agent already discover this by reading the repo?** Delete directory tree diagrams, standard framework conventions, and generic *"write clean, maintainable code"* filler.
+
+What survived in my always-on stack fit comfortably under 250 lines total:
+
+- **Exact build, test, and validation commands**—because AI is terrible at guessing how thoroughly you want a change verified unless you state the exact command.
+- **Permission and environment workarounds**—lines like *"You don't have permission to run X in this environment; run Y instead,"* which save dozens of wasted retry turns.
+- **Non-obvious architectural boundaries**—legacy folders not to touch and conventions that deliberately diverge from framework defaults.
+- **A few dozen lines of true personal communication habits** in `~/.claude/CLAUDE.md` (see [Personal vs. Repo CLAUDE.md](/writing/personal-vs-repo-claude-md)).
 
 ## A rule of thumb
 
-Treat an always-on file like a carry-on bag: if you wouldn't need it on every trip, check it. Before you add a line, ask whether every task in this scope needs it. If not, it belongs in a skill, a scoped rule, or a hook.
+Treat always-on instruction files like a carry-on bag with a strict weight limit: if you don't need an item on almost every prompt in that scope, check it into a skill, a path-scoped rule, or a hook.
 
-And audit periodically. The size of the problem is invisible until you concatenate the layers yourself and count.
+Before you start working in an unfamiliar repository, open its `CLAUDE.md` or `AGENTS.md` and run `/memory` (in Claude Code or Gemini CLI) so you actually see the combined stack your session is inheriting. Instructions you didn't write—and never read—still run on every turn.
+
+*Sharing this problem with non-technical leadership? Send them the stakeholder companion: [AI Configuration Is a Double-Edged Sword: Why Less Beats More](/writing/ai-governance-starts-with-less).*
 
 ## Primary Sources
 
-- [Claude Code docs](https://code.claude.com/docs/best-practices) — `CLAUDE.md` size, locations, and loading.
-- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` chain and size cap.
-- [AGENTS.md](https://agents.md) — vendor-neutral instruction file convention.
-- [Cursor rules](https://docs.cursor.com/context/rules) — always-apply versus scoped rules.
-- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — personal, repo, and org layering.
+- [Claude Code Best Practices](https://code.claude.com/docs/best-practices) — `CLAUDE.md` hierarchy, ~200-line guidance, `@path` imports, `/memory`, and hooks vs. advisory context.
+- [OpenAI Codex Documentation](https://developers.openai.com/codex) — `AGENTS.md` root-to-cwd discovery and the cumulative 32 KiB `project_doc_max_bytes` cap.
+- [AGENTS.md](https://agents.md) — vendor-neutral project instruction file convention.
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — `.cursor/rules/*.mdc` modes (`alwaysApply`, `globs`, agent-requested) and sub-500-line rule sizing.
+- [GitHub Copilot Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — personal, repo, and org layering plus `applyTo` path-scoped rules.
+- [Lost in the Middle (Liu et al., 2023)](https://arxiv.org/abs/2307.03172) — how recall degrades in the middle of long LLM contexts.

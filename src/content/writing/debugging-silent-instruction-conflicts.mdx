@@ -1,65 +1,118 @@
 ---
 title: "Debugging Silent Instruction Conflicts in CLAUDE.md"
 date: 2026-12-21
-takeaway: "When an agent ignores a rule you know you wrote, another layer probably told it the opposite; a four-step audit finds the conflict faster than rewording."
+takeaway: "When an agent ignores a rule you know you wrote, yelling in ALL CAPS rarely works—another loaded layer is probably telling it the opposite. Use a two-agent transcript audit and a four-step cleanup to eliminate the collision."
 audience: developer
 ---
 
 import StepFlow from '../../components/visuals/StepFlow.astro';
 
-When an agent ignores a rule I know I wrote, I used to reword it, add emphasis, or put it in capital letters. It rarely worked, because the problem usually wasn't wording. Another rule, somewhere I wasn't looking, said the opposite.
+When a coding agent ignores a rule you *know* you wrote, the natural human reaction is to open `CLAUDE.md` and turn up the volume: add **CRITICAL:**, rewrite the sentence in ALL CAPS, or repeat it at the bottom of the file.
 
-Instruction files aren't an override system. They stack, and the model sees every layer. If one says "ask before making changes" and another says "act autonomously, don't wait for confirmation," there is no error message. You just get inconsistent behavior.
+I used to do that too. It almost never fixed the underlying issue, because the model usually wasn't failing to comprehend English. Another rule, loaded 400 or 800 lines away in a file I wasn't looking at, was telling it to do the exact opposite.
 
-## The four-step audit
+That realization hit me hardest while building a subscription renewal model in an unfamiliar machine learning repository. My agent kept stalling and lecturing me about using historical customer data to predict future renewals—arguing against the basic premise of supervised ML instead of writing pipeline code. Prompt tweaks barely moved it. What finally cracked the mystery in five minutes was **handing the entire conversation transcript to a second, independent agent** and asking it to diagnose which loaded instructions had shaped the first agent's behavior.
+
+The culprit jumped right off the page: roughly 700 lines in the repo's `CLAUDE.md` telling the agent to challenge assumptions aggressively and act hyper-conservatively, colliding head-on with my 200-line personal `CLAUDE.md` and [300 lines quietly injected by a plugin](/writing/watch-your-ai-plugins-hidden-instructions).
+
+## Why instruction conflicts fail silently
+
+Traditional config parsers fail loudly or override deterministically: environment variable `B` overwrites `A`, or invalid YAML refuses to boot. Coding agent instruction files don't work like key-value maps. Across Claude Code, OpenAI Codex, Google Gemini CLI, Cursor, and GitHub Copilot, **active instruction layers are concatenated into prompt text and handed to the LLM all at once.**
+
+When two paragraphs in a 1,200-line concatenated prompt contradict each other, three things make the bug maddening to diagnose:
+
+1. **No error signal—only behavioral drift.** Instead of flagging a conflict, the model tries to satisfy incompatible constraints simultaneously. You see excessive hedging, awkward half-measures (like mixing two incompatible test styles in the same file), or sudden swings in behavior from turn three to turn eight as conversation history shifts attention weights.
+2. **Position bias ("Lost in the Middle").** Long-context research (Liu et al., 2023) established that models pay strongest attention to instructions near the very top and very bottom of the context window, while rules buried in the middle lose recall. Reordering files—or expanding an innocent `@path/to/rules.md` import inline—changes which half of a contradiction wins without a single word changing.
+3. **Vendor precedence flips across tools—and isn't strict anyway.** Engineers often assume *"the project file always beats global settings."* Look at how the major platforms actually order ties:
+
+| Platform | Concatenation / Priority Order | Crucial Caveat |
+| :--- | :--- | :--- |
+| **Claude Code** | Managed Policy → `~/.claude/CLAUDE.md` → `./CLAUDE.md` → `./CLAUDE.local.md` + active `.claude/rules/*.md` | Narrower/later layers take priority in principle, plus Auto Memory (`MEMORY.md`) and `@path` inline imports all enter context together. |
+| **OpenAI Codex** | `~/.codex/AGENTS.md` → Git root → `cwd` (`AGENTS.override.md` replaces `AGENTS.md` in the same folder) | Closer to `cwd` appears later and wins, **unless** root bloat hits the 32 KiB `project_doc_max_bytes` cap and silently drops leaf files! |
+| **GitHub Copilot** | **Personal > Repository > Organization** (plus matching `.github/instructions/*.instructions.md` via `applyTo`) | **Inverted!** Personal preferences explicitly outrank repo and org files—and GitHub warns long/vague stacks still blend unpredictably. |
+| **Cursor** | `alwaysApply: true` `.mdc` rules + glob-matched `.mdc` rules + agent-selected descriptions | Multiple matching `.mdc` globs load side by side with no hard compiler check for conflicting directives. |
+
+Counting on vendor tie-breaking to resolve contradictory prose is wishful thinking. You want conflicts *deleted* or *explicitly scoped*, not adjudicated probabilistically on every turn.
+
+## The four-step `CLAUDE.md` conflict audit
+
+Whenever an agent starts feeling sluggish, argumentative, or weirdly forgetful—and immediately after joining a new repo or installing a plugin—run this four-step audit.
 
 <StepFlow
-  kicker="CLAUDE.md conflict audit"
+  kicker="4-step conflict audit workflow"
   steps={[
-    { title: 'Inventory layers', note: 'List every source: managed, personal, plugin, repo, local, nested.' },
-    { title: 'Diff duplicates', note: 'Find the same rule stated twice, in different words.' },
-    { title: 'Spot contradictions', note: 'Look for pairs that cannot both be true.' },
-    { title: 'Move procedures to skills', note: 'Shrink what stays always-on.' },
+    { title: 'Inventory live layers', note: 'Dump every active file, import, plugin hook, and auto-memory entry.' },
+    { title: 'Collapse duplicates', note: 'Delete near-duplicate rules across personal, plugin, and repo files.' },
+    { title: 'Resolve or scope clashes', note: 'Kill one side of every contradiction—or scope each by path/condition.' },
+    { title: 'Evict procedures & lock gates', note: 'Move workflows to skills, invariants to hooks, and annotate why.' },
   ]}
-  caption="Run it whenever behavior drifts, and after installing a plugin."
+  caption="Takes ~15 minutes and routinely cuts baseline always-on lines by 60–80%."
 />
 
-### 1. Inventory the layers
+### Step 1: Inventory every live layer (don't trust `ls` at the repo root)
 
-You can't find a conflict in a file you forgot existed. For Claude Code, that means your user-level file, the project file, any local file, nested rules loaded for specific directories, and anything a plugin contributes. For other tools, the equivalents are `AGENTS.md` at each directory level, `.cursor/rules`, and Copilot's repo and personal instructions.
+You cannot spot a contradiction against a file you forgot was loading. Start by surfacing the *exact* assembled stack:
 
-Ask the agent directly: *"List every instruction source you have loaded in this session and the line count of each."* For a stubborn case, have a second agent analyze the transcript and report which instructions shaped the first one's behavior. That is how I found my worst offender.
+- **Use built-in memory inspectors:** Run `/memory` in Claude Code or `/memory show` / `/memory list` in Gemini CLI. Check every listed source: managed enterprise policy, user `~/.claude/CLAUDE.md`, repo `./CLAUDE.md` or `.claude/CLAUDE.md`, gitignored `./CLAUDE.local.md`, path-scoped `.claude/rules/**/*.md`, **and** Claude's dynamic Auto Memory (`MEMORY.md`, where a premature conclusion from last week's session can quietly contradict today's repo rules).
+- **Expand `@path` imports and check startup hooks:** Follow every `@file.md` reference inside your instruction files (they inline recursively up to 4–5 hops at startup), and check `.claude/settings.json` / plugin `hooks.json` for `SessionStart` or `UserPromptSubmit` scripts injecting stdout behind the scenes.
+- **Run the two-agent transcript audit on stubborn bugs:** When behavior feels haunted, export or paste your problematic session transcript into a *fresh, clean* agent session (outside the repo if needed) with a direct diagnostic prompt:
 
-### 2. Diff for duplicates
+```text
+Audit this agent transcript and the attached instruction layers (personal,
+plugin, repo, local, memory). Identify:
+1. Every exact instruction pair that duplicates or contradicts each other.
+2. Which specific loaded lines caused the agent's behavior in turns [X-Y].
+3. Every line that should be deleted, scoped to a path, moved to a SKILL.md,
+   or replaced with a deterministic hook.
+```
 
-Duplicates are the cheap win. Copy the layers into one scratch file and scan for the same idea stated twice. Keep the one in the layer that matches its scope and delete the rest. Every duplicate is wasted context, and, worse, two copies drift apart over time and become a contradiction.
+Using a separate observer agent avoids the exact bias trapping the first session—because the first agent is still operating *under* the conflicting instructions you're asking about.
 
-### 3. Spot contradictions
+### Step 2: Diff and collapse duplicates
 
-Now read for pairs that can't both be true. The usual suspects are:
+Concatenate your discovered layers into one temporary scratch file and scan for the same topic stated twice in slightly different words (formatting rules, git commit conventions, testing style, explanation verbosity).
 
-- **Autonomy:** "ask first" against "just do it."
-- **Verbosity:** "explain everything" against "be terse."
-- **Tone:** "challenge my ideas" against "be decisive and practical."
-- **Tooling:** two different package managers, test runners, or formatters.
+Duplicates look harmless; they aren't. First, they burn tokens twice on every turn. Second, **today's duplicate is next quarter's contradiction**: three months from now you'll update test conventions in `./CLAUDE.md`, forget the older copy sitting in `~/.claude/CLAUDE.md`, and wonder why half your sessions still run the old command. Assign every surviving rule a single canonical home using the boundary test in [Personal `CLAUDE.md` vs. Repo `CLAUDE.md`](/writing/personal-vs-repo-claude-md) and delete every duplicate copy.
 
-For each pair, decide which is correct, delete the loser, and write down why. If both are true in different situations, say so in the rule itself: *"Ask before changes to shared config; proceed freely in `src/`."*
+### Step 3: Spot and eliminate the five classic contradictions
 
-Know which way your tool breaks ties. Codex puts nearer files later, so they take precedence. Copilot ranks personal instructions above repo ones. Claude Code loads more specific files later. Even so, no vendor promises perfect adherence on a long, mixed file, so don't rely on precedence to settle a conflict you can simply remove.
+Next, hunt specifically for pairs that cannot both be true at the same time. Across real audits, almost every silent clash falls into one of five buckets:
 
-### 4. Move procedures to skills
+1. **Autonomy vs. confirmation gates:** *"Always ask for approval and present a plan before editing files"* vs. *"Execute changes end-to-end autonomously without pausing."*
+2. **Skepticism persona vs. execution velocity:** *"Challenge assumptions and push back critically"* (my ML repo nightmare) vs. *"Be direct, concise, and bias toward working code."*
+3. **Verbosity vs. brevity:** *"Explain your reasoning step-by-step for every change"* vs. *"Keep responses under four lines; output diffs only."*
+4. **Tooling and environment collisions:** Global `"Use pnpm and Vitest"` colliding with a repo using `npm` or `pytest`, or missing permission workarounds (*"You cannot run command X in this sandbox; run Y instead"*).
+5. **Validation thoroughness:** One layer implying *"move fast, run only targeted unit tests"* while another demands *"never finish a turn without a full production build and lint pass."* Because AI cannot read your mind on how thorough validation should be, conflicting signals guarantee either skipped checks or ten-minute test loops on typo fixes.
 
-Once the file is deduplicated, trim what's left. Anything that's a multi-step process for certain tasks becomes a skill, which loads only when needed. Anything that must happen every time becomes a hook or a linter, because instruction text is guidance, not enforcement.
+When both sides of a contradiction are genuinely right *in different contexts*, don't leave both global—**add an explicit condition or path scope**:
+
+- **Conditional phrasing in one place:** *"Proceed autonomously on edits under `src/` and `tests/`; pause and ask before modifying database migrations, CI workflows, or `package.json`."*
+- **Path-scoped files:** Move API-only or test-only rules into `.claude/rules/api.md`, Cursor `globs`, Copilot `.github/instructions/*.instructions.md` (`applyTo`), or subdirectory `AGENTS.md` files so they never collide outside their folder.
+
+### Step 4: Evict procedures, lock invariants in hooks, and leave zero-token rationale
+
+Finish the audit by shrinking what stays always-on below Anthropic's ~200-line guideline:
+
+- **Move multi-step workflows into skills (`SKILL.md`)** so 80-line release checklists and PR rubrics load on demand instead of taxing every prompt (see [How to Structure an AI Skill](/writing/how-to-structure-an-ai-skill)).
+- **Move non-negotiable invariants into deterministic hooks** (`PreToolUse` / `PostToolUse`) or CI linters, where compliance is 100% and prompt cost is zero.
+- **Document overrides with zero-token HTML comments.** In `CLAUDE.md`, standard HTML comments (`<!-- ... -->`) are stripped before context injection—meaning they cost **zero tokens** to the model while giving human teammates crucial context!
+
+```markdown
+<!-- Added 2026-12 after sandbox permission loops; keep until local DB role ships -->
+- Never run `npm run db:seed:remote` locally (no IAM role); use `npm run db:seed:mock`.
+```
 
 ## A rule of thumb
 
-Keep a short "why" comment beside any rule that exists to override another. When you revisit the file in three months, you'll know whether it's still needed.
+Never try to shout louder than a hidden conflict. If you have to write `IMPORTANT:` or `NEVER IGNORE THIS:` in `CLAUDE.md`, stop typing and run `/memory`—something else in your stack is almost certainly pulling the model the other way.
 
-Then re-run the audit on a schedule. Instruction stacks don't break all at once. They accumulate small contradictions until the agent seems to have a mind of its own.
+Run this audit once when onboarding onto a repo, once after installing any third-party plugin, and once a quarter as routine hygiene. Fifteen minutes of subtraction beats weeks of fighting an agent that is faithfully obeying two contradictory bosses.
 
 ## Primary Sources
 
-- [Claude Code docs](https://code.claude.com/docs/best-practices) — instruction locations, loading, and size guidance.
-- [OpenAI Codex](https://developers.openai.com/codex) — how `AGENTS.md` files merge from root to working directory.
-- [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — precedence across personal, repo, and org.
-- [Cursor rules](https://docs.cursor.com/context/rules) — scoped versus always-apply rules.
+- [Claude Code Best Practices](https://code.claude.com/docs/best-practices) — `CLAUDE.md` loading order, `/memory`, `@path` inline imports, `.claude/rules/`, zero-token HTML comments, and hooks.
+- [OpenAI Codex Documentation](https://developers.openai.com/codex) — `AGENTS.md` and `AGENTS.override.md` merge order and `project_doc_max_bytes` truncation.
+- [GitHub Copilot Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — Personal > Repository > Organization precedence, non-deterministic conflict blending, and `applyTo` scoping.
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — `.cursor/rules/*.mdc` modes and glob scoping.
+- [Google Gemini CLI Documentation](https://geminicli.com/docs) — `/memory show` inspection and hierarchical `GEMINI.md` concatenation.
+- [Lost in the Middle (Liu et al., 2023)](https://arxiv.org/abs/2307.03172) — U-shaped attention and recall across long prompt contexts.

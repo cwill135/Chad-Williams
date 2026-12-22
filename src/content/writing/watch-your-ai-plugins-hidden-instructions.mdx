@@ -1,66 +1,93 @@
 ---
 title: "Watch Your Plugins: The 300 Lines of Instructions You Didn't Know You Installed"
 date: 2026-12-21
-takeaway: "A plugin can add hundreds of always-on lines to your setup in one install; check what it injects before it competes with your own config."
+takeaway: "A plugin is just a shipping box, and some plugins unpack hundreds of lines of opinionated instructions straight into your always-on prompt—audit what loads on turn zero before trusting an install."
 audience: developer
 ---
 
 import MetricBarChart from '../../components/visuals/MetricBarChart.astro';
 
-Installing an AI plugin feels harmless. It's a one-click add, usually with a nice description. What I didn't consider was that it might change what the agent reads before I type anything.
+Installing a third-party AI plugin feels as harmless as installing a color theme or a syntax highlighter in VS Code. You see a helpful one-line description, run a quick install command, and go back to coding.
 
-In my case, one plugin added roughly 300 lines of opinionated rules to my instruction stack. I never wrote them, and I only found them while auditing why the agent was behaving oddly.
+What I didn't pay close enough attention to in my first year working deeply with coding agents was what a plugin can do to the **always-on instruction layer**—the text the model reads before I type my first character. When I finally audited [why my sessions had ballooned to 1,200 lines of baseline instructions](/writing/the-1200-line-claude-md-disaster), the most surprising culprit wasn't even the sprawling 700-line repository `CLAUDE.md`. It was a plugin I had installed months earlier that had quietly added roughly **300 lines** of opinionated rules directly into my `CLAUDE.md` setup.
+
+It was 50% larger than my own 200-line personal configuration, I hadn't written a word of it, and it was riding shotgun on every single conversation across every repository I opened.
 
 <MetricBarChart
-  kicker="Lines loaded before the first prompt (my setup)"
+  kicker="Always-on lines loaded before prompt #1 (my real audit)"
   bars={[
     { label: 'My personal CLAUDE.md', value: 200, display: '~200 lines', state: 'accent' },
     { label: 'Plugin-injected instructions', value: 300, display: '~300 lines', state: 'warn' },
     { label: 'Repo CLAUDE.md', value: 700, display: '~700 lines', state: 'muted' },
   ]}
-  caption="The plugin was the second-largest layer, and the one I had written least of. Line counts, not tokens."
+  caption="One convenience install silently outsized my entire personal configuration and ran on every project."
 />
 
-## What a plugin actually is
+## A plugin isn't a single feature—it's a shipping box
 
-A plugin is a distribution package. It bundles skills, hooks, MCP servers, and sometimes instruction content so you can install them in one step. It doesn't give the agent a new capability; it delivers a set of existing ones.
+To spot hidden bloat, you have to strip away the mystique around plugins. Across Claude Code, OpenAI Codex, Cursor, and Google Antigravity, a plugin doesn't invent a new primitive. It is a **distribution bundle** that packages up to five existing mechanisms together so a user or team can install them in one step (for the full map, see [CLAUDE.md, Skills, Plugins, Hooks, and MCPs](/writing/claude-md-skills-plugins-hooks-mcp)).
 
-That matters because the pieces have very different costs:
+Crucially, those five possible contents carry wildly different context budgets:
 
-- **Skills** are cheap until used. Only a short name and description load by default.
-- **Hooks** run outside the model and cost almost nothing in context.
-- **MCP servers** add tool definitions to the session, a moderate cost.
-- **Always-on instructions** load on every turn, whether or not they're relevant.
+| What a Plugin Bundles | When It Enters Model Context | Baseline Session Cost | Bloat Risk |
+| :--- | :--- | :--- | :--- |
+| **1. Skills (`SKILL.md`)** | Only `name` + `description` (~60–100 tokens) at startup; full body loads only when triggered | **Very low** | Minimal (if descriptions stay sharp) |
+| **2. Guard / Formatter Hooks (`PreToolUse`, `PostToolUse`)** | Runs as external code/shell outside the LLM; model only sees output on block/error | **Near zero** | Minimal |
+| **3. MCP Servers** | Tool names, descriptions, and JSON parameter schemas stay active all session | **Medium to high** | High if a server exposes 30+ verbose tools |
+| **4. Context-Injecting Hooks (`SessionStart`, `UserPromptSubmit`)** | Hook stdout is dynamically injected into session or per-turn prompt context | **Hidden always-on** | High—invisible if you only inspect `.md` files! |
+| **5. Always-On Rules / `CLAUDE.md` Appends** | Loaded verbatim at session start on every conversation | **High & permanent** | **Severe**—competes directly with your rules |
 
-The last category is where I got caught. Whatever a plugin appends to the always-on layer competes with your own rules at full priority.
+Well-engineered plugins follow **progressive disclosure** (the architecture covered in [How to Structure an AI Skill](/writing/how-to-structure-an-ai-skill)): they ship lean skill routers whose 400-line playbooks sit quietly on disk until you actually ask for that workflow, paired with deterministic hooks that run outside the model.
 
-## Why this is easy to miss
+Poorly engineered plugins—or legacy installer scripts—dump their entire philosophy straight into bucket #4 or #5.
 
-Layers combine rather than replace each other. Claude Code concatenates its instruction files, Codex builds a single chain with a shared size budget, and Copilot passes personal, repo, and org instructions together. So an added layer doesn't announce itself. It just joins the pile. A plugin that tells the agent to "always challenge assumptions" will sit next to your file that says "be brief and decisive," and the model will try to honor both.
+## Three ways plugin bloat quietly sabotages your sessions
 
-Because I hadn't read the plugin's contribution, I couldn't know where it fought with my own setup.
+### 1. Direct `CLAUDE.md` mutation and `alwaysApply: true` sprawl
+Some third-party plugin installers and setup scripts directly append a fenced markdown block (or `@import` line) into `~/.claude/CLAUDE.md` so their workflow instructions are "always active." In Cursor-style ecosystems, the equivalent sin is shipping half a dozen `.mdc` rule files all marked `alwaysApply: true` instead of scoping them with `globs` or agent-evaluated `description` fields.
 
-## A pre-install checklist
+Remember that `@path/to/plugin-rules.md` imports in Claude Code and Gemini CLI don't save context tokens—they expand inline at session launch. A single one-line `@import` added by a plugin can pull 300 lines of prose into every prompt.
 
-Before enabling a third-party plugin, spend five minutes:
+### 2. Invisible injection via `SessionStart` and `UserPromptSubmit` hooks
+Even if your `~/.claude/CLAUDE.md` looks pristine in your text editor, a plugin can register a `SessionStart` or `UserPromptSubmit` hook inside `hooks.json` (or `.claude/settings.json`). When those hooks print instructions to stdout, the harness injects that text straight into the model's context behind the scenes. You won't find those lines by reading `CLAUDE.md`—you only catch them by inspecting hook definitions or checking the live session trace.
 
-1. **Read the manifest.** What does it bundle: skills, hooks, MCP servers, instructions?
-2. **Find the always-on parts.** Any text that's appended to your instruction layer, or rules registered to apply to every request, is the part to read closely.
-3. **Count the lines.** If it adds more than a tenth of your total budget, ask whether it's earning that.
-4. **Look for overlap.** Does it repeat something you already say, or contradict something you've decided?
-5. **Prefer on-demand.** If the same value could come as a skill that loads only when triggered, use that.
+### 3. Persona hijacks, duplicate drift, and budget starvation
+Once 300 lines of third-party prose sit inside your always-on prompt, they carry the exact same weight in the attention window as rules you wrote yourself—and because instruction layers concatenate across Claude Code, Codex, Gemini CLI, and Copilot, conflicts don't throw errors:
 
-And after installing, look at what the agent actually loads. Most tools can show you the active instruction context, or you can ask the agent to list the rules it's following and where each came from.
+- **Persona collisions:** Your personal file says *"keep answers terse and ship small diffs."* The plugin's 300 lines demand *"before touching any file, draft a multi-section design spec, list three alternatives, and ask for explicit sign-off."* Suddenly a two-line bugfix takes four turns of ceremony.
+- **Attention dilution:** Anthropic recommends keeping root `CLAUDE.md` files under roughly **200 lines** total because model adherence drops as instruction length climbs (*Lost in the Middle*, Liu et al., 2023). One verbose plugin burns your entire recommended budget before your repo rules even load.
+- **Downstream truncation:** In tools with hard cumulative caps like OpenAI Codex (`project_doc_max_bytes`, 32 KiB default across the whole root-to-`cwd` chain), bloated global or root files consume the shared byte counter first and can literally cause nested folder instructions closer to your code to be silently dropped.
+
+## A 5-minute pre- and post-install audit for any AI plugin
+
+Treat an AI plugin like an npm or PyPI dependency with write access to your brain, not like an editor wallpaper. Before (and right after) installing one, run five fast checks:
+
+1. **Read the manifest before enabling.** Open the plugin's directory (`plugin.json`, `.claude-plugin/`, `hooks/`, `.mcp.json`, and `skills/`). Ask: *Is this delivering procedural guidance via on-demand `SKILL.md` files, or forcing always-on prose?*
+2. **Diff your global config immediately after running any setup script.** Check `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.codex/AGENTS.md`, or `.cursor/rules/` right after installation. If an installer appended 300 lines to your global `CLAUDE.md`, you want to see that diff immediately—not four months later during a broken ML session.
+3. **Inspect `SessionStart` and `UserPromptSubmit` hooks.** Open any bundled hook scripts and verify what they print into context on startup or per prompt. Deterministic `PreToolUse` safety checks cost zero tokens; chatty startup banners cost tokens every session.
+4. **Count MCP tools.** If a plugin bundles an MCP server exposing forty tools when you only ever use two, disable unused tools or swap in a lighter CLI script inside a skill—every active tool schema sits in context whether called or not.
+5. **Check live loaded memory.** In Claude Code or Gemini CLI, run `/memory` (or `/memory show`) right inside a session to verify the exact files and byte/line footprint currently active.
+
+## How to salvage a useful plugin with terrible hygiene
+
+You don't always have to throw away a helpful plugin just because its author stuffed everything into always-on instructions. Twice now, the cleanest fix has been a ten-minute refactor:
+
+- Take the 300 lines of specialized workflow guidance out of `~/.claude/CLAUDE.md` (or flip `alwaysApply: true` to `false`).
+- Wrap that procedure inside a local `.claude/skills/<workflow-name>/SKILL.md` file with a sharp two-sentence trigger `description`.
+- Leave **zero lines** in your global always-on file.
+
+You keep 100% of the capability when you actually invoke that workflow, and your baseline context drops by 300 lines on every other task you run all week.
 
 ## A rule of thumb
 
-Treat a plugin like a dependency, not a theme. You wouldn't add a package to your build without checking what it pulls in. Instructions are the same: you're allowed to read them, trim them, or turn the plugin off.
+Every line in your always-on layer must earn rent on *almost every prompt*. If a plugin adds more than twenty lines of always-on instructions—or hides prompt injections inside startup hooks—make it justify why that text isn't an on-demand skill instead.
 
-The best plugin setups I've seen are the ones where someone knew exactly how many always-on lines it cost.
+And if you suspect a plugin is already fighting your personal or repository configuration, run the systematic cleanup in [Debugging Silent Instruction Conflicts in CLAUDE.md](/writing/debugging-silent-instruction-conflicts).
 
 ## Primary Sources
 
-- [Claude Code plugins overview](https://code.claude.com/docs/plugins-overview) — what plugins bundle.
-- [Claude Code docs](https://code.claude.com/docs/best-practices) — instruction files as context, and size guidance.
-- [OpenAI Codex](https://developers.openai.com/codex) — `AGENTS.md` chain and shared size budget.
-- [Agent Skills specification](https://agentskills.io) — on-demand skill loading.
+- [Claude Code Plugins Overview](https://code.claude.com/docs/plugins-overview) — how plugins package skills, hooks, subagents, and MCP servers.
+- [Claude Code Best Practices](https://code.claude.com/docs/best-practices) — `CLAUDE.md` ~200-line target, `@path` inline expansion, `/memory` inspection, and lifecycle hooks.
+- [Agent Skills Open Specification](https://agentskills.io) & [Anthropic Agent Skills Best Practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) — three-tier progressive disclosure (~60–100 token metadata preload vs. full body on trigger).
+- [OpenAI Codex Documentation](https://developers.openai.com/codex) — `AGENTS.md` chain budget (`project_doc_max_bytes` = 32 KiB) and truncation behavior.
+- [Cursor Rules Documentation](https://docs.cursor.com/context/rules) — `alwaysApply: true` vs. `globs` and agent-requested `.mdc` rules.

@@ -1,0 +1,412 @@
+---
+interface Props {
+  mode?: 'developer' | 'stakeholder';
+  caption?: string;
+}
+const { mode = 'developer', caption } = Astro.props;
+const dev = mode === 'developer';
+
+const epicStages = [
+  {
+    id: 'epic-1',
+    label: dev ? 'Slice 1 (0–30%)' : 'Phase 1 (Kickoff)',
+    badge: dev ? 'Context filling fast' : 'Over-ambitious kickoff',
+    tone: 'warn',
+    title: dev
+      ? 'Starts strong: reads 18 files and drafts schema + API together'
+      : 'Starts enthusiastically: commits to shipping the whole initiative in one pass',
+    detail: dev
+      ? 'No written plan boundary or stop gate. The agent pulls database models, auth middleware, UI components, and tests into the same active context window.'
+      : 'With no milestones or review gates, the team hands over a two-month goal as a single prompt and expects a finished deliverable at the end.',
+    checks: dev
+      ? [
+          { tag: 'CONTEXT', text: '48% full — schema, routes, and unrelated helpers all loaded', status: 'warn' },
+          { tag: 'GATE', text: 'None — moves straight to editing 11 files without running checks', status: 'muted' },
+        ]
+      : [
+          { tag: 'SCOPE', text: 'All 6 workstreams bundled into one open-ended request', status: 'warn' },
+          { tag: 'CHECKPOINT', text: 'None — no intermediate review before work accelerates', status: 'muted' },
+        ],
+    contextPct: 48,
+    drift: dev ? 'Low (subtle assumptions)' : 'Low (early assumptions)',
+    state: dev ? 'Unverified edits' : 'Moving fast, unreviewed',
+  },
+  {
+    id: 'epic-2',
+    label: dev ? 'Slice 2 (30–75%)' : 'Phase 2 (Mid-project)',
+    badge: dev ? 'Context saturation' : 'Requirements drifting',
+    tone: 'danger',
+    title: dev
+      ? 'Mid-chat drift: forgets early constraints and invents shortcuts'
+      : 'Quiet drift: early guardrails fade while workarounds pile up',
+    detail: dev
+      ? 'Tool outputs and compiler errors push initial requirements to the back of the window. The agent starts mocking failing paths, skipping edge cases, and patching symptoms.'
+      : 'As the work grows messy, the AI forgets original priorities and makes silent compromises just to keep producing output.',
+    checks: dev
+      ? [
+          { tag: 'CONTEXT', text: '84% full — original API contract buried under stack traces', status: 'danger' },
+          { tag: 'DRIFT', text: 'Rewrites existing helper instead of reusing repo pattern', status: 'danger' },
+        ]
+      : [
+          { tag: 'ALIGNMENT', text: 'Original business rules crowded out by mid-stream fixes', status: 'danger' },
+          { tag: 'QUALITY', text: 'Corner-cutting starts to hide blockers instead of flagging them', status: 'danger' },
+        ],
+    contextPct: 84,
+    drift: dev ? 'High (dropped constraints)' : 'High (off original brief)',
+    state: dev ? 'Patch-looping errors' : 'Hidden compromises',
+  },
+  {
+    id: 'epic-3',
+    label: dev ? 'Slice 3 (75–100%)' : 'Phase 3 (Handoff)',
+    badge: dev ? 'Partial broken state' : 'Stalled handoff',
+    tone: 'danger',
+    title: dev
+      ? 'Declares "Done!" over half-finished, failing code'
+      : 'Confident "complete" summary masking an unusable result',
+    detail: dev
+      ? 'Context anxiety kicks in: the agent wraps up early, skips the full suite, and hands back 14 touched files that neither compile cleanly nor roll back easily.'
+      : 'You receive a polished status update claiming the project is ready—only for stakeholders to discover missing pieces, broken handoffs, and expensive rework.',
+    checks: dev
+      ? [
+          { tag: 'DIFF', text: '14 files modified, 3 unrelated refactors, 0 clean checkpoints', status: 'danger' },
+          { tag: 'VERDICT', text: 'Revert or spend 2x more tokens untangling the chat', status: 'danger' },
+        ]
+      : [
+          { tag: 'OUTCOME', text: 'Half-built deliverable that cannot ship without starting over', status: 'danger' },
+          { tag: 'COST', text: 'Budget burned once on generation, again on cleanup', status: 'danger' },
+        ],
+    contextPct: 98,
+    drift: dev ? 'Severe (unrecoverable)' : 'Severe (requires reset)',
+    state: dev ? 'Broken, no clean commit' : 'Stalled & over budget',
+  },
+];
+
+const scopedStages = [
+  {
+    id: 'scoped-1',
+    label: dev ? 'Slice 1: Data & API' : 'Gate 1: Foundation',
+    badge: dev ? 'Check passed ✓' : 'Milestone approved ✓',
+    tone: 'accent',
+    title: dev
+      ? 'Bounded Slice 1: schema + route contract, verified in isolation'
+      : 'Milestone 1: agree on the core structure and validate early',
+    detail: dev
+      ? 'Read-only Plan Mode locks 3 target files and pins the exact unit test command. Work finishes in one clean context window and stops only when the command exits 0.'
+      : 'The project starts with one narrow, well-defined deliverable and an explicit review gate before expanding scope.',
+    checks: dev
+      ? [
+          { tag: 'CONTEXT', text: '31% peak — only schema, route, and test file loaded', status: 'accent' },
+          { tag: 'CHECKPOINT', text: 'npm test -- auth.spec.ts → PASS (commit #1 saved)', status: 'accent' },
+        ]
+      : [
+          { tag: 'SCOPE', text: '1 bounded deliverable with clear owner and criteria', status: 'accent' },
+          { tag: 'REVIEW GATE', text: 'Signed off against original brief before Phase 2 starts', status: 'accent' },
+        ],
+    contextPct: 31,
+    drift: dev ? 'None (pinned plan)' : 'None (anchored to brief)',
+    state: dev ? 'Clean commit #1' : 'Approved milestone 1',
+  },
+  {
+    id: 'scoped-2',
+    label: dev ? 'Slice 2: UI Wiring' : 'Gate 2: Core Workflow',
+    badge: dev ? 'Check passed ✓' : 'Milestone approved ✓',
+    tone: 'accent',
+    title: dev
+      ? 'Bounded Slice 2: fresh context, reads plan + commit #1 only'
+      : 'Milestone 2: build on approved output with a fresh review',
+    detail: dev
+      ? 'Starts a fresh session anchored by the saved plan artifact and git state. Wires UI to the proven endpoint, runs typecheck + build, and stops on green.'
+      : 'Instead of dragging baggage forward, the next phase starts clean using only the approved foundation and checks quality at the gate.',
+    checks: dev
+      ? [
+          { tag: 'CONTEXT', text: '36% peak — fresh window, zero leftover noise from Slice 1', status: 'accent' },
+          { tag: 'CHECKPOINT', text: 'npm run build && npm run check → PASS (commit #2 saved)', status: 'accent' },
+        ]
+      : [
+          { tag: 'FOCUS', text: 'No clutter from prior revisions or abandoned ideas', status: 'accent' },
+          { tag: 'REVIEW GATE', text: 'Stakeholder confirms core workflow matches intent', status: 'accent' },
+        ],
+    contextPct: 36,
+    drift: dev ? 'None (fresh window)' : 'None (reset at gate)',
+    state: dev ? 'Clean commit #2' : 'Approved milestone 2',
+  },
+  {
+    id: 'scoped-3',
+    label: dev ? 'Slice 3: Edge Cases' : 'Gate 3: Ship Readiness',
+    badge: dev ? 'Ready to merge ✓' : 'Ready to launch ✓',
+    tone: 'accent',
+    title: dev
+      ? 'Bounded Slice 3: integration tests + final diff verification'
+      : 'Milestone 3: edge-case check and confident sign-off',
+    detail: dev
+      ? 'Closes out error states and runs the documented repo validation command. Every requirement traces back to a green checkpoint and a clean diff.'
+      : 'Final polish happens against agreed acceptance criteria—no surprises, no hidden shortcuts, and clear proof the work is complete.',
+    checks: dev
+      ? [
+          { tag: 'CONTEXT', text: '29% peak — lean diff review across 3 small commits', status: 'accent' },
+          { tag: 'CHECKPOINT', text: 'CI verification script → PASS (PR ready to merge)', status: 'accent' },
+        ]
+      : [
+          { tag: 'PROOF', text: 'Every milestone verified against its own checklist', status: 'accent' },
+          { tag: 'OUTCOME', text: 'Shipped incrementally with predictable cost and quality', status: 'accent' },
+        ],
+    contextPct: 29,
+    drift: dev ? 'None (verified E2E)' : 'None (verified end-to-end)',
+    state: dev ? 'Green & mergeable' : 'Shipped cleanly',
+  },
+];
+---
+
+<figure class="spe my-8 rounded-xl border border-border bg-surface p-5 sm:p-6 not-prose" data-spe>
+  <div class="spe-kicker">Interactive Comparison</div>
+  <div class="spe-title">
+    {dev
+      ? 'One-Chat Epic Attempt vs. Scoped Plan Skill'
+      : 'All-at-Once AI Request vs. Scoped Milestone Plan'}
+  </div>
+
+  <div class="spe-modes" role="tablist" aria-label="Approach comparison">
+    <button
+      type="button"
+      role="tab"
+      class="spe-mode is-active is-epic"
+      data-spe-mode="epic"
+      aria-selected="true"
+    >
+      {dev ? 'One-Chat Epic Attempt' : 'All-at-Once Request'}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="spe-mode is-scoped"
+      data-spe-mode="scoped"
+      aria-selected="false"
+    >
+      {dev ? 'Scoped Plan Skill (3 Slices)' : 'Scoped Plan (3 Milestones)'}
+    </button>
+  </div>
+
+  <div class="spe-track-wrap" data-spe-panel="epic">
+    <div class="spe-steps" role="group" aria-label="Epic stages">
+      {epicStages.map((s, i) => (
+        <button
+          type="button"
+          class:list={['spe-step', { 'is-active': i === 0 }]}
+          data-spe-step={`epic-${i}`}
+          aria-pressed={i === 0 ? 'true' : 'false'}
+        >
+          <span class="spe-step-num">{i + 1}</span>
+          <span class="spe-step-label">{s.label}</span>
+        </button>
+      ))}
+    </div>
+
+    {epicStages.map((s, i) => (
+      <div class="spe-card" data-spe-card={`epic-${i}`} hidden={i !== 0}>
+        <div class="spe-card-head">
+          <p class="spe-card-title">{s.title}</p>
+          <span class:list={['spe-badge', `is-${s.tone}`]}>{s.badge}</span>
+        </div>
+        <p class="spe-card-detail">{s.detail}</p>
+        <ul class="spe-checks">
+          {s.checks.map((c) => (
+            <li class:list={['spe-check', `is-${c.status}`]}>
+              <span class="spe-check-tag">{c.tag}</span>
+              <span>{c.text}</span>
+            </li>
+          ))}
+        </ul>
+        <div class="spe-meter">
+          <div class="spe-meter-row">
+            <span>{dev ? 'Context window pressure' : 'Complexity & overload'}</span>
+            <strong>{s.contextPct}%</strong>
+          </div>
+          <div class="spe-bar-track">
+            <div class:list={['spe-bar-fill', `is-${s.tone}`]} style={`width: ${s.contextPct}%`} />
+          </div>
+        </div>
+        <div class="spe-readout">
+          <div>
+            <span class="spe-ro-label">{dev ? 'Requirement drift' : 'Brief alignment'}</span>
+            <strong class={`is-${s.tone}`}>{s.drift}</strong>
+          </div>
+          <div>
+            <span class="spe-ro-label">{dev ? 'Repository state' : 'Project status'}</span>
+            <strong class={`is-${s.tone}`}>{s.state}</strong>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <div class="spe-track-wrap" data-spe-panel="scoped" hidden>
+    <div class="spe-steps" role="group" aria-label="Scoped plan slices">
+      {scopedStages.map((s, i) => (
+        <button
+          type="button"
+          class:list={['spe-step is-accent', { 'is-active': i === 0 }]}
+          data-spe-step={`scoped-${i}`}
+          aria-pressed={i === 0 ? 'true' : 'false'}
+        >
+          <span class="spe-step-num">{i + 1}</span>
+          <span class="spe-step-label">{s.label}</span>
+        </button>
+      ))}
+    </div>
+
+    {scopedStages.map((s, i) => (
+      <div class="spe-card" data-spe-card={`scoped-${i}`} hidden={i !== 0}>
+        <div class="spe-card-head">
+          <p class="spe-card-title">{s.title}</p>
+          <span class:list={['spe-badge', `is-${s.tone}`]}>{s.badge}</span>
+        </div>
+        <p class="spe-card-detail">{s.detail}</p>
+        <ul class="spe-checks">
+          {s.checks.map((c) => (
+            <li class:list={['spe-check', `is-${c.status}`]}>
+              <span class="spe-check-tag">{c.tag}</span>
+              <span>{c.text}</span>
+            </li>
+          ))}
+        </ul>
+        <div class="spe-meter">
+          <div class="spe-meter-row">
+            <span>{dev ? 'Context window pressure (reset each slice)' : 'Complexity per review gate'}</span>
+            <strong>{s.contextPct}%</strong>
+          </div>
+          <div class="spe-bar-track">
+            <div class:list={['spe-bar-fill', `is-${s.tone}`]} style={`width: ${s.contextPct}%`} />
+          </div>
+        </div>
+        <div class="spe-readout">
+          <div>
+            <span class="spe-ro-label">{dev ? 'Requirement drift' : 'Brief alignment'}</span>
+            <strong class={`is-${s.tone}`}>{s.drift}</strong>
+          </div>
+          <div>
+            <span class="spe-ro-label">{dev ? 'Repository state' : 'Project status'}</span>
+            <strong class={`is-${s.tone}`}>{s.state}</strong>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <figcaption class="spe-caption">
+    {caption ??
+      (dev
+        ? 'Toggle between the two approaches and step through stages 1–3. Illustrative context usage showing why fresh windows with explicit stop-and-verify gates prevent mid-epic collapse.'
+        : 'Switch between an all-at-once request and a 3-milestone plan, then click through each stage to see how early review gates prevent drift and rework.')}
+  </figcaption>
+</figure>
+
+<style>
+  .spe { color: var(--color-ink); font-family: var(--font-sans); }
+  .spe-kicker { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-accent); }
+  .spe-title { margin-top: 0.2rem; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; line-height: 1.25; }
+
+  .spe-modes { margin-top: 0.85rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; border-radius: 0.5rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.22rem; }
+  .spe-mode { cursor: pointer; border: 0; border-radius: 0.35rem; background: transparent; padding: 0.48rem 0.5rem; font-family: var(--font-sans); font-size: 0.78rem; font-weight: 500; color: var(--color-muted); transition: background-color 150ms ease, color 150ms ease; text-align: center; }
+  .spe-mode:hover { color: var(--color-ink); }
+  .spe-mode.is-active.is-epic { background: var(--color-surface); color: #b91c1c; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); font-weight: 600; }
+  .spe-mode.is-active.is-scoped { background: var(--color-surface); color: var(--color-accent); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); font-weight: 600; }
+  .spe-mode:focus-visible, .spe-step:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+  .spe-track-wrap { margin-top: 0.9rem; }
+  .spe-track-wrap[hidden], .spe-card[hidden] { display: none; }
+
+  .spe-steps { display: grid; grid-template-columns: 1fr; gap: 0.35rem; }
+  @media (min-width: 640px) {
+    .spe-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .spe-step { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; border-radius: 0.45rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.45rem 0.6rem; font-size: 0.76rem; color: var(--color-muted); text-align: left; transition: border-color 150ms ease, background-color 150ms ease; }
+  .spe-step:hover { border-color: #cbd5e1; color: var(--color-ink); }
+  .spe-step.is-active { background: var(--color-surface); border-color: #fca5a5; color: var(--color-ink); font-weight: 600; }
+  .spe-step.is-accent.is-active { border-color: rgba(15, 118, 110, 0.45); background: var(--color-accent-soft); }
+  .spe-step-num { display: inline-flex; flex-shrink: 0; height: 1.25rem; width: 1.25rem; align-items: center; justify-content: center; border-radius: 999px; font-size: 0.68rem; font-weight: 700; background: #e5e7eb; color: #374151; }
+  .spe-step.is-active .spe-step-num { background: #dc2626; color: #fff; }
+  .spe-step.is-accent.is-active .spe-step-num { background: var(--color-accent); color: #fff; }
+
+  .spe-card { margin-top: 0.85rem; border-radius: 0.55rem; border: 1px solid var(--color-border); background: var(--color-paper); padding: 0.85rem; }
+  .spe-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem; }
+  .spe-card-title { font-size: 0.9rem; font-weight: 600; color: var(--color-ink); }
+  .spe-badge { border-radius: 999px; padding: 0.14rem 0.55rem; font-size: 0.68rem; font-weight: 600; }
+  .spe-badge.is-warn { background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; }
+  .spe-badge.is-danger { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .spe-badge.is-accent { background: var(--color-accent-soft); color: var(--color-accent); border: 1px solid rgba(15, 118, 110, 0.28); }
+  .spe-card-detail { margin-top: 0.4rem; font-size: 0.82rem; line-height: 1.55; color: #374151; }
+
+  .spe-checks { margin-top: 0.65rem; display: grid; gap: 0.35rem; list-style: none; padding: 0; }
+  .spe-check { display: flex; flex-direction: column; gap: 0.15rem; border-radius: 0.4rem; border: 1px solid var(--color-border); background: var(--color-surface); padding: 0.4rem 0.55rem; font-size: 0.76rem; color: #374151; }
+  @media (min-width: 640px) {
+    .spe-check { flex-direction: row; align-items: baseline; gap: 0.55rem; }
+  }
+  .spe-check-tag { flex-shrink: 0; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-muted); }
+  .spe-check.is-warn { border-color: #fde68a; background: #fffdf7; }
+  .spe-check.is-warn .spe-check-tag { color: #b45309; }
+  .spe-check.is-danger { border-color: #fecaca; background: #fffafa; }
+  .spe-check.is-danger .spe-check-tag { color: #b91c1c; }
+  .spe-check.is-accent { border-color: rgba(15, 118, 110, 0.28); background: #f7fefa; }
+  .spe-check.is-accent .spe-check-tag { color: var(--color-accent); }
+
+  .spe-meter { margin-top: 0.8rem; }
+  .spe-meter-row { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--color-muted); }
+  .spe-meter-row strong { color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  .spe-bar-track { margin-top: 0.3rem; height: 0.6rem; border-radius: 999px; background: #e8e6e1; overflow: hidden; }
+  .spe-bar-fill { height: 100%; border-radius: 999px; transition: width 180ms ease; }
+  .spe-bar-fill.is-warn { background: #f59e0b; }
+  .spe-bar-fill.is-danger { background: #dc2626; }
+  .spe-bar-fill.is-accent { background: var(--color-accent); }
+
+  .spe-readout { margin-top: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; border-top: 1px solid var(--color-border); padding-top: 0.65rem; }
+  .spe-ro-label { display: block; font-size: 0.68rem; color: var(--color-muted); }
+  .spe-readout strong { font-size: 0.9rem; }
+  .spe-readout strong.is-warn { color: #b45309; }
+  .spe-readout strong.is-danger { color: #b91c1c; }
+  .spe-readout strong.is-accent { color: var(--color-accent); }
+
+  .spe-caption { margin-top: 0.8rem; font-size: 0.75rem; line-height: 1.45; color: var(--color-muted); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-spe]').forEach((root) => {
+    const modeBtns = root.querySelectorAll<HTMLButtonElement>('[data-spe-mode]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-spe-panel]');
+
+    const activateStep = (panel: HTMLElement, mode: string, idx: number) => {
+      panel.querySelectorAll<HTMLButtonElement>('[data-spe-step]').forEach((btn) => {
+        const active = btn.dataset.speStep === `${mode}-${idx}`;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      panel.querySelectorAll<HTMLElement>('[data-spe-card]').forEach((card) => {
+        card.hidden = card.dataset.speCard !== `${mode}-${idx}`;
+      });
+    };
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.speMode!;
+        modeBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach((p) => {
+          const show = p.dataset.spePanel === mode;
+          p.hidden = !show;
+        });
+      });
+    });
+
+    panels.forEach((panel) => {
+      const mode = panel.dataset.spePanel!;
+      panel.querySelectorAll<HTMLButtonElement>('[data-spe-step]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.speStep!.split('-')[1]);
+          activateStep(panel, mode, idx);
+        });
+      });
+    });
+  });
+</script>

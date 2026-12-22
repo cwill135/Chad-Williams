@@ -1,0 +1,74 @@
+---
+title: "Why AI Projects Stall: Models Have No Sense of Scope"
+date: 2026-12-22
+takeaway: "Ask an AI to tackle a big initiative and it will enthusiastically try to swallow a two-month epic in a single sitting. Getting real output from AI looks less like magic and more like disciplined project scoping."
+audience: stakeholder
+---
+
+import ScopedPlanVsEpic from '../../components/ScopedPlanVsEpic.astro';
+
+Imagine handing a sharp new hire a two-month company initiative on Monday morning, giving them no milestones, no check-ins, and no definition of Phase 1, and saying: *"Come back when the whole thing is finished."*
+
+You already know how that story ends. They work furiously for two weeks, drift away from what you actually wanted, build dependencies on top of flawed early assumptions, and drop a massive, half-working package on your desk that takes longer to unwind than it would have taken to build right in the first place.
+
+That is the exact mistake teams make with AI every single day—except AI makes the mistake in ten minutes instead of ten days, and sounds completely confident while doing it.
+
+One of the clearest lessons from my first year going deep into AI is that **models have almost no sense of scope**. Ask an AI to tackle a sprawling project in one shot, and it will never push back to say, *"This is too big for one pass—let's ship Milestone 1 first."* It will dive right in, try to swallow a two-month epic in a single conversation, and stall halfway through under its own weight.
+
+## Enthusiasm Masks a Calibration Problem
+
+Non-technical leaders understandably assume that because AI responds in seconds and writes polished summaries, it can absorb big, loosely framed goals the same way. In reality, modern AI models share a structural blind spot that major labs—including Anthropic and OpenAI—explicitly document in their engineering guides:
+
+- **Every AI session has a fixed attention budget.** Like a conference room whiteboard, there is only so much active detail an AI can hold in sharp focus at once. As drafts, revisions, and error corrections pile up, the original business rules get crowded out by newer noise.
+- **No instinct for stopping early.** Humans feel overwhelmed when a project balloons across twelve documents and six stakeholders. AI does not feel overwhelm—it just keeps generating output until its context fills up and quality quietly erodes.
+- **Overconfident wrap-ups.** When an AI nears the edge of its attention window, it tends to rush toward a neat-sounding conclusion, claiming a deliverable is "complete" even when critical edge cases are missing or broken.
+
+The result looks eerily familiar to anyone who has managed a stalled corporate project: fast kickoff, exciting early drafts, silent drift in the middle, and a messy handoff at the end.
+
+## What All-at-Once vs. Scoped Delivery Actually Looks Like
+
+The fix is not buying a bigger AI plan or writing longer, more forceful prompts. Every major AI platform—Anthropic, OpenAI, Google, Cursor, and GitHub Copilot—has converged on the same operating rhythm: **plan first, break work into small milestones, and verify each milestone before starting the next.**
+
+<ScopedPlanVsEpic mode="stakeholder" />
+
+Notice what changes when you shift from an all-at-once request to a three-milestone plan:
+
+- **Complexity resets at every gate.** Instead of dragging every revision, dead end, and side comment from Phase 1 into Phase 2, the next milestone begins with a clean slate and only the approved foundation.
+- **Course corrections happen while they are cheap.** Catching a misunderstanding at Gate 1 takes two minutes. Catching it after the AI has built three downstream pieces on top of it means starting over.
+- **Proof replaces guesswork.** At each gate, the team checks the output against the specific brief for that milestone instead of trying to inspect one giant pile of finished-looking work at the end.
+
+## Why "Just Tell It to Plan" Isn't Enough
+
+Many teams already ask AI to *"make a plan before you start."* That is a step in the right direction, but on its own it often produces vague outlines like *"Step 1: Research, Step 2: Build, Step 3: Finalize."* Those read smoothly in a meeting and do almost nothing to constrain scope.
+
+Disciplined AI scoping looks like disciplined project management. Before any team approves an AI-assisted plan, the plan should answer four plain-English questions:
+
+1. **What is the smallest useful milestone?** Can this piece be delivered, checked, and signed off on its own? If not, it is still too big.
+2. **What is explicitly out of scope?** AI loves to be "helpful" by expanding the work—rewriting sections nobody asked to change or tackling adjacent problems. Naming what is *not* part of this milestone keeps the output focused.
+3. **What proves this milestone is done?** Not *"looks good,"* but a concrete check: a verified test, a stakeholder sign-off against the brief, or a checklist of required facts.
+4. **When should it stop and ask?** If a surprise constraint or conflict shows up, the right move is pausing for a human decision—not guessing and charging ahead.
+
+## The Hidden Budget Win: Less Rework
+
+When leaders first adopt milestone-based AI workflows, they sometimes worry that adding planning gates will slow the team down. In practice, the opposite happens.
+
+All-at-once AI projects create a **double-payment trap**: you pay once in AI usage and staff time to generate an over-scoped draft, and you pay a second time—often more—to untangle where it drifted, salvage the good parts, and redo the broken ones. Worse, teams sometimes get stuck in endless "fix loops," sending twenty follow-up prompts trying to patch a messy conversation instead of resetting to a crisp plan.
+
+Leading AI engineering teams now treat **resetting the plan** as a feature, not a failure. If a milestone goes sideways, throw away the messy attempt, tighten the brief, and run that small slice again. It is faster, cheaper, and produces dramatically higher trust across the organization.
+
+## What to Ask Your Teams Next Week
+
+You do not need to learn technical jargon to raise your organization's AI hit rate overnight. The next time a team shares an AI-powered initiative—whether it is a software rollout, a customer-feedback pipeline, or a reporting workflow—ask three questions:
+
+- **"How big is Milestone 1, and can we check it independently?"** Push back on any effort framed as one big "AI will build the whole thing" push.
+- **"Where are the review gates between milestones?"** Ensure teams are resetting context and confirming alignment rather than stretching one sprawling chat across weeks.
+- **"What is our rule for stopping and resetting?"** Reward teams that throw out a drifted draft and tighten the plan rather than burning hours trying to patch a bad run.
+
+AI did not eliminate project scoping. It made bad scoping fail faster—and made great scoping a genuine competitive advantage.
+
+## Primary Sources
+- [Anthropic — Claude Code Best Practices](https://code.claude.com/docs/best-practices) — Plan-first workflows and built-in verification loops.
+- [Anthropic Engineering — Effective Harnesses for Long-Running Agents](https://www.anthropic.com/engineering) — Why big multi-step tasks fail without milestones and clean handoffs.
+- [OpenAI — Codex Documentation](https://developers.openai.com/codex) — Breaking complex initiatives into bounded, independently verified milestones.
+- [Google — Antigravity Documentation](https://antigravity.google/docs) — Human-in-the-loop plan reviews and explicit approval gates.
+- [Cursor — Rules Documentation](https://docs.cursor.com/context/rules) — Resetting and refining plans instead of endlessly patching drifting work.

@@ -1,0 +1,109 @@
+---
+title: "Why Claude Tries to Ship an Entire Epic in One Chat (And How to Stop It)"
+date: 2026-12-22
+takeaway: "Coding agents have terrible calibration for how much work fits in one session—they will happily attempt a massive refactor in a single chat and unravel halfway through. Embedding consensus-backed sizing rules into a planning skill fixes the problem before a line of code is written."
+audience: developer
+---
+
+import ScopedPlanVsEpic from '../../components/ScopedPlanVsEpic.astro';
+
+Ask a senior engineer how long it takes to migrate an authentication flow, wire a new billing webhook, and rewrite the dashboard settings page, and they immediately start chopping it up. *Okay, schema first. Then the API contract. Feature flag the UI. Backfill last. That is four pull requests across a week.*
+
+Ask an AI coding agent the exact same question in an open chat, and it says: *"Sure, I can implement that right now."*
+
+Two minutes later, it has 18 files open, three half-rewritten helpers, a broken test suite, and a creeping instinct to cut corners just to finish the turn. That was one of the most expensive lessons of my first year going deep with AI coding agents. Models are brilliant inside a well-bounded room, and shockingly bad at guessing the size of the room.
+
+When you leave sizing up to the model, it routinely attempts an epic's worth of work in a single conversation—and burns through your context window, your review patience, and your token budget before it hits a clean checkpoint. The fix is not reminding the agent to "be careful" mid-flight. The fix is moving scope calibration into a **consensus-backed planning skill** that cuts work into single-context slices *before* a single file gets edited.
+
+## Why Coding Agents Consistently Over-Scope
+
+It is tempting to blame this on carelessness, but the failure mode is structural. Anthropic's engineering work on long-running agents describes the core problem as the **shift-work challenge**: every new context window wakes up with zero memory of the previous shift, and no innate feel for how much work can safely be completed before context degrades.
+
+Three dynamics push an unguided agent straight into an epic attempt:
+
+1. **No visceral sense of switching costs.** A human feels friction when juggling twelve open tabs and a red terminal. An agent does not feel fatigue; it just keeps predicting the next plausible tool call until the window gets crowded.
+2. **Context anxiety and optimism bias.** As tool outputs, compiler errors, and diffs pile up, earlier requirements get pushed deeper into the window. Unassisted models tend to drift off the original contract, skip edge cases, or wrap up prematurely with a confident *"Done!"* over partially working code.
+3. **All-or-nothing execution defaults.** Unless you force a read-only planning phase first, most coding prompts drop the model straight into edit mode. Once it has modified four files, sunk-cost momentum encourages it to keep editing rather than pause and re-scope.
+
+You cannot prompt-engineer your way out of context saturation at 80% full. By the time the agent is mocking a failing path or rewriting a shared utility it forgot already existed, the conversation is already poisoned with noise.
+
+## The Industry Consensus: Plan → Bounded Slice → Verify
+
+If you read the official documentation across **Anthropic (Claude Code)**, **OpenAI (Codex)**, **Google (Antigravity)**, **Cursor**, and **GitHub Copilot**, every major platform has landed on the same workflow pattern to stop epics from imploding:
+
+- **Separate read-only planning from execution.** All five platforms expose a dedicated Plan Mode (`/plan`, `Shift+Tab`, or Planning Mode) that locks the agent out of editing files until it maps the codebase and gets human sign-off.
+- **Size work to a single context window.** OpenAI's `ExecPlans` guide explicitly recommends atomic milestones small enough to finish inside one execution loop. Anthropic's harness guidance pairs an initializer/planner pass with an incremental coding loop that works through one feature at a time.
+- **Persist state outside the chat.** Do not rely on chat history or compaction to remember what is done. Store plans, progress, and checkpoints in durable repo artifacts—Git commits, markdown plans under `.cursor/plans/` or `PLANS.md`, or structured task lists—so the next slice can start in a completely fresh window.
+- **Enforce a stop-and-fix gate on every slice.** Every bounded unit of work ends with an exact verification command (unit test filter, typecheck, build). If it fails, the agent halts, fixes, and re-runs until green before advancing to the next slice.
+- **Reset the spec instead of patch-looping drift.** Cursor's docs put it bluntly: if execution drifts mid-build, do not argue with the agent for ten follow-up turns. Revert, tighten the plan artifact, and run the slice cleanly.
+
+<ScopedPlanVsEpic mode="developer" />
+
+## What a Consensus-Backed Plan Skill Actually Does
+
+A default prompt like *"Make a plan first"* still produces vague epics—often a bulleted list that says *"1. Update backend, 2. Update frontend, 3. Add tests."* That is a wish list, not a scope boundary.
+
+A **plan skill** (a reusable `SKILL.md` triggered when you start a non-trivial feature or refactor) embeds concrete sizing rules directly into the planning step so you do not have to re-explain them every session. Here is what belongs inside it:
+
+### 1. Explicit File-and-Slice Caps
+Force the agent to decompose anything bigger than a single clean commit into independent vertical slices. For example:
+- **Target size:** 1–4 files edited per slice, one coherent behavior change, completable and verifiable in a single session.
+- **Hard stop:** If a plan touches more than 6–8 files or crosses multiple subsystems (schema + API + UI + migration), it *must* split into numbered slices rather than attempting everything at once.
+- **No "update relevant files" placeholders:** Every slice must name exact file paths, the modification order, and the existing repo pattern it is reusing.
+
+### 2. Built-In Context Hygiene
+State directly in the skill that **Slice 2 starts in a fresh context window** anchored by the saved plan file and the clean commit from Slice 1. That single rule kills the temptation to drag 40,000 tokens of Slice 1 debugging logs into Slice 2.
+
+### 3. Per-Slice Verification Gates
+Every slice must declare the exact command that proves it is safe to checkpoint. Instead of a single *"run tests at the end"* line at the bottom of an epic, each slice carries its own exit criterion—and inherits the repo's exact validation commands from `CLAUDE.md` or `AGENTS.md`. (I go deeper on how to wire those checks in the companion post on putting validation steps inside your plan.)
+
+### 4. Clear Non-Goals and Stop Conditions
+Models over-deliver in the worst way: they notice an adjacent function that looks slightly dated and refactor it mid-ticket. Including an explicit **Out of Scope** section and a stop condition (*"If an unexpected dependency or failing unrelated test appears, stop and report it rather than expanding the diff"*) keeps small PRs small.
+
+Here is a trimmed example of what a slice looks like when generated by a well-factored plan skill:
+
+```markdown
+## Slice 1 of 3: Add rate-limit token check to API middleware
+- **Files:** `src/middleware/rateLimit.ts`, `src/middleware/rateLimit.test.ts`
+- **Out of scope:** UI warning banner, Redis cluster config, unrelated auth cleanup
+- **Verify:** `npm test -- rateLimit.test.ts` (must exit 0)
+- **Checkpoint:** Commit locally before starting Slice 2 in a fresh session
+```
+
+Notice how easy that is to audit in ten seconds—and how hard it is for an agent to quietly turn it into a 14-file rewrite.
+
+## Trade-Offs: When *Not* to Plan Into Slices
+
+Planning discipline has overhead, and applying it blindly slows down simple work. OpenAI Codex's guidance and Cursor's docs both warn against heavy planning when the task is already obvious:
+
+- **Single-file bug fixes, copy edits, or trivial config tweaks:** Skip Plan Mode and the multi-slice ritual. Let the agent edit and run the targeted check directly.
+- **Throwaway spikes and prototypes:** If you are just testing whether a library works, ask for a minimal scratch script rather than a three-phase architecture plan.
+- **Over-fragmenting tightly coupled changes:** Sometimes changing a shared TypeScript type legitimately touches six call sites. A good slice groups the type change and its immediate compile fixes together rather than artificially leaving the build red between slices.
+
+The rule of thumb: **if the build cannot stay green between two slices, they are one slice. If you cannot review the diff in under five minutes, it is too big to be one slice.**
+
+## A Quick Cross-Platform Checklist
+
+Whichever tool you use, wire the same three guardrails once and reuse them everywhere:
+
+| Platform | Where to Trigger Planning | Where Sizing Rules Live |
+| :--- | :--- | :--- |
+| **Claude Code** | `Shift+Tab` (Plan Mode) | Reusable `SKILL.md` + `CLAUDE.md` pointer |
+| **OpenAI Codex** | `/plan` + `ExecPlan` | `AGENTS.md` + `PLANS.md` template |
+| **Google Antigravity** | `/plan` artifact + Proceed gate | `.agents/rules/*.md` or custom skill |
+| **Cursor** | `Shift+Tab` (Plan Mode) | `.cursor/plans/` + `.cursor/rules/*.mdc` |
+| **GitHub Copilot** | `/plan` mode | `.github/copilot-instructions.md` |
+
+## The Bottom Line
+
+When an AI coding agent tries to ship an entire epic in one chat, it is not being stubborn—it is doing what an uncalibrated shift worker does when you hand them a two-month backlog and forget to set a shift end time.
+
+Give your planning skill consensus-backed sizing rules: keep every slice small enough for one fresh context window, name the exact files and non-goals, pin a verification gate to every checkpoint, and commit between slices. You will write slightly less dramatic prompts—and merge dramatically more working code.
+
+## Primary Sources
+- [Anthropic — Claude Code Best Practices](https://code.claude.com/docs/best-practices) — Read-only Plan Mode, skills, and verification loops.
+- [Anthropic Engineering — Effective Harnesses for Long-Running Agents](https://www.anthropic.com/engineering) — Shift-work failure modes, initializer/coder loops, and external state.
+- [OpenAI — Codex Documentation](https://developers.openai.com/codex) — `/plan`, `ExecPlans`, and single-loop milestone sizing.
+- [Google — Antigravity Documentation](https://antigravity.google/docs) — `/plan` artifacts, inline feedback, and Proceed gates.
+- [Cursor — Rules Documentation](https://docs.cursor.com/context/rules) — Saved plans and resetting specs instead of chat-patching drift.
+- [GitHub Copilot — Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/custom-instructions) — Repository rules that shape `/plan` breakdowns.

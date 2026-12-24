@@ -5,11 +5,13 @@ import '../styles/global.css';
 interface Props {
   title?: string;
   description?: string;
+  containerClass?: string;
 }
 
 const {
   title = 'Chad Williams — AI Workflows & System Design',
   description = 'Personal portfolio and writing exploring AI workflows, system architecture, and practical builds.',
+  containerClass = 'max-w-2xl',
 } = Astro.props;
 
 const year = new Date().getFullYear();
@@ -35,7 +37,7 @@ const hasProjects = (await getCollection('projects')).length > 0;
   </head>
   <body class="min-h-screen bg-paper text-ink flex flex-col">
     <header class="w-full border-b border-border/80">
-      <div class="mx-auto flex max-w-2xl items-center justify-between px-6 py-6">
+      <div class={`mx-auto flex ${containerClass} items-center justify-between px-6 py-6`}>
         <a
           href={`${base}/`}
           class="font-serif text-xl font-medium tracking-tight text-ink transition-colors hover:text-accent"
@@ -52,12 +54,12 @@ const hasProjects = (await getCollection('projects')).length > 0;
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-2xl flex-1 px-6 py-14 sm:py-16">
+    <main class={`mx-auto w-full ${containerClass} flex-1 px-6 py-14 sm:py-16`}>
       <slot />
     </main>
 
     <footer class="w-full border-t border-border/80">
-      <div class="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+      <div class={`mx-auto flex ${containerClass} flex-col gap-2 px-6 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between`}>
         <p>&copy; {year} Chad Williams</p>
         <p>Notes on AI workflows, architecture, and practical systems.</p>
       </div>

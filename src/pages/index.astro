@@ -42,6 +42,8 @@ const writing: WritingItem[] = writingEntries.map((entry) => ({
   href: `${base}/writing/${entry.id}`,
 }));
 
+const [featuredPost, ...otherPosts] = writing;
+
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -51,16 +53,18 @@ const formatDate = (date: Date) =>
   }).format(date);
 ---
 
-<BaseLayout>
+<BaseLayout containerClass="max-w-5xl">
   <!-- Intro / About -->
   <section id="about" class="pb-14 border-b border-border">
-    <h1 class="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-      Practical AI systems, thoughtfully designed.
-    </h1>
-    <p class="mt-5 text-base leading-relaxed text-muted sm:text-lg">
-      This site explores AI workflows, system architecture, and practical builds—focusing on
-      approaches, mental models, and engineering trade-offs rather than raw coding tutorials.
-    </p>
+    <div class="max-w-2xl">
+      <h1 class="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+        Practical AI systems, thoughtfully designed.
+      </h1>
+      <p class="mt-5 text-base leading-relaxed text-muted sm:text-lg">
+        This site explores AI workflows, system architecture, and practical builds—focusing on
+        approaches, mental models, and engineering trade-offs rather than raw coding tutorials.
+      </p>
+    </div>
   </section>
 
   <!-- Projects -->
@@ -72,9 +76,9 @@ const formatDate = (date: Date) =>
           <span class="text-xs uppercase tracking-wider text-muted">Selected Builds</span>
         </div>
 
-        <div class="grid gap-4">
+        <div class="grid gap-5 sm:grid-cols-2">
           {projects.map((project) => (
-            <article class="group rounded-lg border border-border bg-surface/70 p-5 transition-colors hover:border-accent/40 hover:bg-surface">
+            <article class="group rounded-xl border border-border bg-surface/70 p-6 transition-all hover:border-accent/40 hover:bg-surface hover:shadow-sm">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <h3 class="text-base font-medium text-ink">
                   {project.href ? (
@@ -102,34 +106,84 @@ const formatDate = (date: Date) =>
 
   <!-- Writing -->
   <section id="writing" class="pt-14">
-    <div class="mb-7 flex items-baseline justify-between">
+    <div class="mb-8 flex items-baseline justify-between">
       <h2 class="font-serif text-2xl font-medium tracking-tight text-ink">Writing</h2>
       <span class="text-xs uppercase tracking-wider text-muted">Notes &amp; Trade-offs</span>
     </div>
 
-    <ul class="divide-y divide-border/80">
-      {
-        writing.map((post) => (
-          <li class="py-5 first:pt-0 last:pb-0">
-            <article class="flex flex-col gap-1.5">
-              <div class="flex items-center gap-2">
-              <time
-                datetime={post.date.toISOString().slice(0, 10)}
-                class="text-xs tabular-nums text-muted"
+    {
+      featuredPost && (
+        <article class="group relative mb-6 rounded-xl border border-border bg-surface p-7 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all hover:border-accent/40 hover:shadow-md sm:p-9">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="rounded-full bg-ink px-2.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-paper">
+              Latest
+            </span>
+            {featuredPost.audience && (
+              <span class="rounded-full border border-accent/20 bg-accent-soft px-2.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-accent">
+                {featuredPost.audience === 'developer' ? 'Developer' : 'Stakeholder'}
+              </span>
+            )}
+            <time
+              datetime={featuredPost.date.toISOString().slice(0, 10)}
+              class="text-xs tabular-nums text-muted"
+            >
+              {formatDate(featuredPost.date)}
+            </time>
+          </div>
+
+          <h3 class="mt-4 max-w-3xl font-serif text-2xl font-medium leading-tight tracking-tight text-ink sm:text-3xl">
+            {featuredPost.href ? (
+              <a
+                href={featuredPost.href}
+                class="transition-colors group-hover:text-accent focus-visible:outline-none focus-visible:underline after:absolute after:inset-0 after:rounded-xl after:content-['']"
               >
-                {formatDate(post.date)}
-              </time>
+                {featuredPost.title}
+              </a>
+            ) : (
+              featuredPost.title
+            )}
+          </h3>
+
+          <p class="mt-3 max-w-3xl text-base leading-relaxed text-muted">
+            {featuredPost.takeaway}
+          </p>
+
+          {featuredPost.href && (
+            <div class="mt-6 flex items-center gap-1.5 text-sm font-medium text-accent">
+              <span>Read essay</span>
+              <span aria-hidden="true" class="transition-transform group-hover:translate-x-1">
+                &rarr;
+              </span>
+            </div>
+          )}
+        </article>
+      )
+    }
+
+    {
+      otherPosts.length > 0 && (
+        <div class="grid gap-5 sm:grid-cols-2">
+          {otherPosts.map((post) => (
+            <article class="group relative flex h-full flex-col rounded-xl border border-border bg-surface/75 p-6 transition-all hover:border-accent/40 hover:bg-surface hover:shadow-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <time
+                  datetime={post.date.toISOString().slice(0, 10)}
+                  class="text-xs tabular-nums text-muted"
+                >
+                  {formatDate(post.date)}
+                </time>
                 {post.audience && (
                   <span class="rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-accent">
                     {post.audience === 'developer' ? 'Developer' : 'Stakeholder'}
                   </span>
                 )}
               </div>
-              <h3 class="font-serif text-xl font-medium leading-snug text-ink">
+
+              <h3 class="mt-3 font-serif text-xl font-medium leading-snug text-ink">
                 {post.href ? (
                   <a
                     href={post.href}
-                    class="transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline"
+                    class="transition-colors group-hover:text-accent focus-visible:outline-none focus-visible:underline after:absolute after:inset-0 after:rounded-xl after:content-['']"
                   >
                     {post.title}
                   </a>
@@ -137,11 +191,24 @@ const formatDate = (date: Date) =>
                   post.title
                 )}
               </h3>
-              <p class="text-sm leading-relaxed text-muted">{post.takeaway}</p>
+
+              <p class="mt-2.5 text-sm leading-relaxed text-muted">{post.takeaway}</p>
+
+              {post.href && (
+                <div class="mt-auto flex items-center gap-1 pt-5 text-xs font-medium text-accent">
+                  <span>Read essay</span>
+                  <span
+                    aria-hidden="true"
+                    class="transition-transform group-hover:translate-x-0.5"
+                  >
+                    &rarr;
+                  </span>
+                </div>
+              )}
             </article>
-          </li>
-        ))
-      }
-    </ul>
+          ))}
+        </div>
+      )
+    }
   </section>
 </BaseLayout>

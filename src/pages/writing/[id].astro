@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import BaseLink from '../../components/BaseLink.astro';
 
 export async function getStaticPaths() {
   const posts = await getCollection('writing');
@@ -51,7 +52,7 @@ const formattedDate = new Intl.DateTimeFormat('en-US', {
     </header>
 
     <div class="editorial-prose mt-8">
-      <Content />
+      <Content components={{ a: BaseLink }} />
     </div>
   </article>
 </BaseLayout>

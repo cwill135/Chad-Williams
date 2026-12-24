@@ -1,0 +1,15 @@
+---
+const { href, ...rest } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const resolvedHref =
+  typeof href === 'string' &&
+  href.startsWith('/') &&
+  !href.startsWith('//') &&
+  base &&
+  !href.startsWith(`${base}/`) &&
+  href !== base
+    ? `${base}${href}`
+    : href;
+---
+
+<a href={resolvedHref} {...rest}><slot /></a>

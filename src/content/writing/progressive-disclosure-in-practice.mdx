@@ -1,0 +1,195 @@
+---
+title: "Progressive Disclosure for Large Repos (Part 2: An Example Implementation)"
+date: 2026-12-24
+takeaway: "You don't need to hand-write progressive disclosure docs across a sprawling repo. Bootstrap them with a subagent-driven skill, hand Claude a self-contained planning prompt, and use a 6-step context-gathering snippet in every new session."
+audience: developer
+---
+
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+In [Part 1: The Principles](/writing/progressive-disclosure-for-large-repos), we laid out why live agentic search beats vector indexing on fast-moving repos, how to structure three-tier `CLAUDE.md` hierarchies, and why post-merge automation prevents merge conflicts.
+
+This post is the concrete companion: what it actually looks like to drop that design into an existing repository without drowning your main agent's context window.
+
+It includes:
+
+1. A **Bootstrap Orchestrator Skill** that uses parallel read-only subagents to scan domains and generate the initial hierarchy.
+2. A **self-contained rollout prompt** for locked-down environments where you can only use Claude and need it to rediscover and tailor the plan inside your repo.
+3. A **6-step session-starter snippet** you can paste into any new agent chat so it gathers only the slice of context it needs.
+
+## The Bootstrap Orchestrator Skill
+
+Scanning a large repository in a single thread fills up the context window before you write a single line of `CLAUDE.md`. The fix is a small orchestrator skill under `.claude/skills/init-progressive-disclosure/` that keeps planning and synthesis in the main thread while fanning out read-only subagents in parallel.
+
+### Directory layout
+
+```text
+.claude/skills/init-progressive-disclosure/
+├── SKILL.md                           # Lightweight orchestrator (< 200 lines)
+├── scripts/
+│   └── detect_repo_layout.py          # Deterministic scan (no LLM tokens wasted)
+└── references/
+    ├── root-claude-template.md        # Strict template for root CLAUDE.md
+    ├── domain-claude-template.md      # Template for subdirectory CLAUDE.md
+    └── subagent-prompt.md             # Exact prompt contract for worker subagents
+```
+
+<StepFlow
+  kicker="How the bootstrap skill divides the work"
+  steps={[
+    { title: 'Run discovery script', note: 'Execute detect_repo_layout.py in bash so only JSON stdout enters context.' },
+    { title: 'Fan out subagents', note: 'Spawn up to 5–6 read-only domain workers in parallel; cap each brief at 25 lines.' },
+    { title: 'Synthesize from templates', note: 'Orchestrator writes root CLAUDE.md, domain CLAUDE.md files, and deny rules.' },
+    { title: 'Verify paths & budget', note: 'Confirm root CLAUDE.md is under 100 lines and every backticked path exists.' },
+  ]}
+/>
+
+### `SKILL.md` (the orchestrator)
+
+```markdown
+---
+name: init-progressive-disclosure
+description: Bootstraps progressive disclosure documentation (root CLAUDE.md, directory-scoped CLAUDE.md files, and .claude/settings.json noise exclusions) across a repository using parallel subagents. Use when asked to initialize, bootstrap, or restructure a repo for Claude Code.
+disable-model-invocation: true
+---
+
+# Initialize Progressive Disclosure
+
+Bootstrap a lean, hierarchical documentation structure without loading raw repository source code into the main context window.
+
+## Workflow
+
+### 1. Deterministic Repo Discovery (Run, Don't Read)
+
+The layout script runs automatically at skill-load time via dynamic context injection (only its `stdout` JSON enters context; the script's source code is never read):
+
+!`python3 "${CLAUDE_SKILL_DIR}/scripts/detect_repo_layout.py"`
+
+Use the JSON output above to plan the subagent assignments. *(If your environment prefers explicit execution or needs to run from a specific directory, replace the line above with an instruction to run `python3 "${CLAUDE_SKILL_DIR}/scripts/detect_repo_layout.py"` via the `Bash` tool.)*
+
+### 2. Fan Out Domain Subagents (In Parallel)
+
+Read `${CLAUDE_SKILL_DIR}/references/subagent-prompt.md`.
+Spawn one **read-only subagent** per major domain/package identified in Step 1 (cap at 5–6 concurrent subagents). Use the built-in `Explore` subagent or a custom `.claude/agents/` worker restricted to `tools: Read, Glob, Grep` (no `Edit`, `Write`, or `Bash`) so read-only access is actually enforced—not just requested in the prompt. Each subagent must:
+
+- Inspect only its assigned directory using `Glob` and `Grep` first.
+- Return a compact Markdown brief (max 25 lines) covering: purpose, key entrypoints, local commands, and non-obvious gotchas.
+- Never dump raw source code back to the orchestrator.
+
+### 3. Synthesize Artifacts
+
+Read the templates in `${CLAUDE_SKILL_DIR}/references/root-claude-template.md` and `${CLAUDE_SKILL_DIR}/references/domain-claude-template.md`, then write:
+
+1. **`/CLAUDE.md`** (under 100 lines): Tech stack, global build/test commands, repo invariants, and explicit **pointers** to each domain's `CLAUDE.md`.
+2. **`/<domain>/CLAUDE.md`** (for each domain): Synthesized from that subagent's brief.
+3. **`.claude/settings.json`**: Merge `permissions.deny` rules for the noisy directories returned in Step 1 (e.g., `"Read(./node_modules/**)"`, `"Read(./dist/**)"`, lockfiles, generated artifacts).
+
+### 4. Verify Before Finishing
+
+Run a quick check to confirm:
+
+- Root `CLAUDE.md` is under 100 lines.
+- Every backticked file path in all generated `CLAUDE.md` files resolves to a real file on disk.
+```
+
+### `references/subagent-prompt.md` (the worker contract)
+
+Putting the worker prompt in `./references/` ensures every subagent returns uniform, low-noise output instead of an unstructured essay:
+
+```markdown
+You are analyzing the directory `{{DOMAIN_PATH}}` to generate a brief for a progressive disclosure `CLAUDE.md` file.
+
+Rules:
+- Start with `Glob` to map structure, then `Grep` for entrypoints/exports. Only `Read` small config or entrypoint files.
+- Ignore generated files, lockfiles, and build outputs.
+- Do NOT document full file trees or function signatures.
+
+Return ONLY this structure (max 25 lines):
+- **Purpose:** (1 sentence)
+- **Key Entrypoints:** (2–4 backticked relative paths)
+- **Commands:** (Local test/lint/build command if distinct from root)
+- **Gotchas / Invariants:** (2–4 non-obvious rules or dependencies)
+```
+
+### Why this division of labor works
+
+- **Zero wasted tokens on discovery:** `scripts/detect_repo_layout.py` runs in bash, so only its compact JSON directory list enters context.
+- **Parallel isolation:** Each read-only subagent absorbs noisy `Glob`/`Grep`/`Read` calls inside its own disposable window and hands back ~25 lines of signal.
+- **Consistent output:** Because the orchestrator—not the subagents—writes the final `CLAUDE.md` files using `./references/` templates, you avoid mismatched prose styles or bloated root rules.
+
+## What Phase 1 Produces in a Repo
+
+After running the bootstrap (or doing the babystep setup manually), your repo only needs three lightweight pieces to start:
+
+1. **A lean root `/CLAUDE.md` (under 100 lines)** with tech stack, exact build/test commands, non-negotiable invariants, and explicit pointers to subdirectory docs.
+2. **Directory-scoped `CLAUDE.md` files** inside major packages or domains. (If you also keep `CONTEXT.md` or `NOTES.md` files, link them explicitly from a `CLAUDE.md`—Claude Code only auto-loads `CLAUDE.md` and `.claude/rules/`.)
+3. **Noise exclusions in `.claude/settings.json`**, using `permissions.deny` rules (for example, `"Read(./node_modules/**)"`, `"Read(./dist/**)"`). Note that `Read` deny rules apply to `Glob` and `Grep` on a best-effort basis and do not block `Bash` commands—add explicit `Glob`/`Grep` rules if strictness matters:
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./dist/**)",
+      "Read(./build/**)"
+    ]
+  }
+}
+```
+
+When you are ready to move to **Phase 2 (Robust)**, layer on the maintenance pieces from [Part 1](/writing/progressive-disclosure-for-large-repos):
+
+- Move specialized repeatable workflows into `.claude/skills/` (`SKILL.md` + `./references/` + run-only `./scripts/`).
+- Regenerate volatile structural maps (like `REPO_MAP.md`) with a deterministic CI script instead of an LLM.
+- Add PR guardrails: a dead-path linter, a root line-count budget warning, and `CODEOWNERS` over `CLAUDE.md` and `.claude/skills/`.
+- Add a post-merge **Doc Steward** workflow (on `push` to `main` or a cron batch) that filters `git diff` for structural changes, updates only factually stale pointers/commands, runs the dead-path check, and opens or updates a single rolling auto-PR.
+
+## Self-Contained Rollout Prompt (Claude-Only Environments)
+
+If you aren't allowed to use other LLM tools at work—or you simply want Claude to inspect your real repository before writing anything—paste this prompt into a fresh Claude Code session at your repo root:
+
+```text
+I want to introduce progressive disclosure documentation into this repository for Claude Code, following Anthropic's best practices rather than vector indexing (RAG). Before writing or changing any files, analyze this repository and propose a concrete plan covering the decisions below.
+
+### Core Strategy & Decisions
+1. **No vector indexing / RAG:** Rely on live filesystem agentic search (`Glob` -> `Grep` -> `Read`) and read-only subagents for broad exploration so context is always fresh against local edits and rapid commits.
+2. **Hierarchical `CLAUDE.md` files:**
+   - **Root `/CLAUDE.md` (under ~50–100 lines):** Tech stack, global build/test commands, non-negotiable rules, and explicit *pointers* to deeper docs. Do NOT dump volatile file trees, API signatures, or schemas here.
+   - **Directory-scoped `CLAUDE.md` files:** Targeted context placed in major packages/domains so they load only when Claude reads files in that directory.
+3. **Noise suppression (`.claude/settings.json`):** Add `permissions.deny` rules for generated artifacts, build outputs, `node_modules/`, lockfiles, and vendored code (noting `Read` deny rules apply best-effort to `Glob`/`Grep` and don't block `Bash`). In monorepos, also consider `claudeMdExcludes` so unrelated package `CLAUDE.md` files don't load.
+4. **Multi-file skills (`.claude/skills/`) for repeatable workflows:**
+   - Keep `SKILL.md` slim (<500 lines official max; aim for <200 lines) with only metadata/description sitting in context at rest.
+   - Put deep edge cases and templates in `./references/`.
+   - Put deterministic helper scripts in `./scripts/` and run them (via `` !`command` `` dynamic injection or the `Bash` tool) rather than reading them so only stdout enters the context window.
+5. **Conflict-free, automated maintenance (no manual churn across feature PRs):**
+   - Minimize what lives in `CLAUDE.md` to invariants and pointers so routine code edits don't cause doc drift.
+   - Generate volatile structural maps deterministically in CI (no LLM).
+   - Add PR guardrails: a dead-path linter (verify every backticked file path in `CLAUDE.md` exists on disk), a line-count budget check, and `CODEOWNERS` on core doc files.
+   - Design a **post-merge "Doc Steward" workflow** (runs on `push` to `main` or on a schedule, NOT pre-merge) that filters `git diff` for structural changes only, invokes a headless Claude agent scoped strictly to `CLAUDE.md`/`.claude/skills/` (and any linked `CONTEXT.md` files) to fix factually stale pointers or commands, verifies paths exist, and outputs changes to a single rolling auto-PR.
+
+### What I Need You to Do First
+1. **Inspect existing config first:** Check any existing `CLAUDE.md`, `.claude/rules/`, `.claude/settings.json`, and `.claude/skills/` files before proposing changes.
+2. **Use read-only subagents** (built-in `Explore` or restricted `Read, Glob, Grep` tools) to map the top-level structure, major domains/packages, build/test tooling, and noisy directories in this repo—do not load large raw source files into the main context window.
+3. Present a **two-phase rollout plan** tailored to this exact repo:
+   - **Phase 1 (Babystep):** Exact root `/CLAUDE.md`, which subdirectories should get their own `CLAUDE.md`, and the `.claude/settings.json` deny rules.
+   - **Phase 2 (Robust):** Which workflows belong in `.claude/skills/`, what structural map (if any) should be generated by script, the CI dead-path linter, and the post-merge Doc Steward workflow for our CI platform.
+4. Wait for my approval before creating any files.
+```
+
+Once Claude returns a plan tailored to your actual directory layout and CI platform, approve Phase 1 to create the initial files (and optionally drop in the `init-progressive-disclosure` skill above).
+
+## Short Context-Gathering Prompt for Daily Sessions
+
+Once the hierarchy is in place, you can paste this compact block at the top of any new agent session—and type your actual task right below it—so the agent builds only the slice of context it needs:
+
+```text
+Gather context for this repo using progressive disclosure before taking action:
+1. **Map first (`Glob`):** List top-level directories, config files, and any existing `CLAUDE.md` / `CONTEXT.md` / `.claude/` files. Do not read source files yet.
+2. **Read the map:** Open the root `CLAUDE.md` (if present) and follow only the explicit pointers relevant to the current task.
+3. **Locate targets (`Grep`):** Search for exact symbols, routes, or filenames related to the task. Avoid reading whole files when line matches suffice.
+4. **Delegate broad discovery:** If you need to understand how a domain or flow works across multiple files, spawn a read-only subagent to return a concise summary (purpose, entrypoints, gotchas, commands—under 25 lines).
+5. **Respect noise boundaries:** Skip generated code, build outputs, lockfiles, `node_modules/`, and `dist/` (especially when using `Bash`, which bypasses `Read` deny rules).
+6. **Confirm before editing:** Summarize what you found (relevant files, invariants, and exact commands) in under 10 bullets before making changes.
+```
+
+*Missed the architecture and trade-offs? Go back to [Progressive Disclosure for Large Repos (Part 1: The Principles)](/writing/progressive-disclosure-for-large-repos).*

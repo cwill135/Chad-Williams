@@ -1,0 +1,142 @@
+---
+title: "Progressive Disclosure for Large Repos (Part 1: The Principles)"
+date: 2026-12-24
+takeaway: "Skip vector indexing for fast-moving repos. Combine live agentic search, three-tier CLAUDE.md hierarchies, on-demand skills, and noise boundaries—then keep docs fresh with deterministic checks and post-merge automation instead of developer edits."
+audience: developer
+---
+
+import ComparisonCard from '../../components/visuals/ComparisonCard.astro';
+import StepFlow from '../../components/visuals/StepFlow.astro';
+
+Whenever a codebase gets big enough that you can't paste the relevant files into chat, the same recommendation pops up: *index the repo.* Chunk the code, generate embeddings, spin up a vector database, and wire up RAG.
+
+In a fast-moving repository, that instinct creates more problems than it solves. The moment engineers merge twenty pull requests a day—or you switch branches to check a local uncommitted diff—an index is already stale. Re-indexing continuously adds pipeline friction just to chase ground truth that is already sitting right there on disk.
+
+Anthropic hit the same conclusion when building Claude Code. Early on, they tested a traditional RAG pipeline against **agentic search** (searching the live filesystem on the fly), and agentic search outperformed indexing by a wide margin. Paired with **progressive disclosure**—giving the agent a lightweight map first and letting it pull deeper context only when a task requires it—you get fresh, exact context without maintaining a vector index.
+
+This is **Part 1** of a two-part series covering the principles behind progressive disclosure for large repos and how to keep those docs accurate without merge conflicts. In [Part 2: An Example Implementation](/writing/progressive-disclosure-in-practice), I walk through a concrete subagent-driven bootstrap skill, a Claude-only rollout prompt, and a short session-starter snippet.
+
+<ComparisonCard
+  kicker="Indexing vs. live progressive disclosure"
+  left={{
+    label: 'Vector Indexing (RAG)',
+    items: [
+      'Lags behind commits and local edits; requires re-indexing',
+      'High setup friction: chunking, embeddings, and vector DB sync',
+      'Often pulls tangentially similar chunks into context',
+      'Best for massive, poorly named legacy codebases',
+    ],
+  }}
+  right={{
+    label: 'Progressive Disclosure (Agentic Search)',
+    items: [
+      'Always live against disk, branches, and uncommitted edits',
+      'Zero setup friction—works immediately on clone',
+      'Starts with a map and fetches only exact matches',
+      'Best for fast-moving repos and well-named monorepos',
+    ],
+  }}
+/>
+
+## 1. The Search Funnel: Cheap-to-Expensive Tooling
+
+Instead of front-loading files or querying embeddings, let the agent navigate the live filesystem through a layered search loop ordered by token cost:
+
+<StepFlow
+  kicker="The live filesystem search funnel"
+  steps={[
+    { title: 'Glob', note: 'Map filenames and directory layout first—practically free in tokens.' },
+    { title: 'Grep', note: 'Locate exact symbols, routes, or regex matches without opening whole files.' },
+    { title: 'Read', note: 'Open only the specific files or line ranges required for the current task.' },
+    { title: 'Subagents', note: 'Isolate broad exploration in a read-only agent that returns a concise summary.' },
+  ]}
+  caption="Every step trades more tokens for deeper detail—and reads directly from the live working tree."
+/>
+
+That fourth step is the pressure valve for large codebases. For open-ended questions like *"Where is auth handled?"* or *"How do retries flow through billing?"*, a read-only subagent burns its tokens digging through files in a disposable context window and returns only a short summary. Raw source code never crowds your main conversation.
+
+## 2. Three-Tier Hierarchical `CLAUDE.md` Files
+
+Dumping every rule and package quirk into a single root `CLAUDE.md` defeats progressive disclosure (I learned how badly that breaks down in [The 1,200-Line CLAUDE.md Disaster](/writing/the-1200-line-claude-md-disaster)). It burns tokens on every turn and buries the rules that actually matter for the code you're editing.
+
+Instead, mirror your directory tree with a three-tier hierarchy so Claude only loads instructions for the area it touches:
+
+- **Tier 1 — Root (`/CLAUDE.md`):** The "constitution." Keep it lean—under **~50–100 lines** of high-density facts: tech stack, global build/test commands, repo layout, and non-negotiable rules (separate from your personal habits; see [Personal vs. Repo CLAUDE.md](/writing/personal-vs-repo-claude-md)).
+- **Tier 2 — Domain/Package (`/packages/billing/CLAUDE.md`):** Business logic, data flows, and cross-service dependencies that aren't obvious from reading the code alone.
+- **Tier 3 — Module/Leaf (`/src/components/DataGrid/NOTES.md`):** Tactical gotchas, race conditions, and localized technical debt.
+
+Subdirectory `CLAUDE.md` files load only when Claude reads a file under that directory, and drop out via compaction once focus shifts elsewhere. Note that Claude Code only **auto-loads** `CLAUDE.md` (and `.claude/rules/`); custom filenames like `CONTEXT.md` or `NOTES.md` only enter context when an active `CLAUDE.md` explicitly points to them (or imports them with `@path`).
+
+**Use pointers, not inline copies.** Write *"If modifying Stripe webhooks, read `src/billing/WEBHOOKS.md` first"* instead of pasting webhook specs into the root file. You pay a single line at rest and only pull the full spec when a task hits that path.
+
+## 3. On-Demand Skills and the "Run vs. Read" Rule
+
+If your repo has complex, specialized workflows—database migrations, adding an API endpoint, generating internal reports—keep them out of `CLAUDE.md` and put them in multi-file skills under `.claude/skills/` (covered in detail in [How to Structure an AI Skill](/writing/how-to-structure-an-ai-skill)):
+
+- **At rest:** Only the skill's `name` and short `description` sit in context.
+- **On trigger:** The slim `SKILL.md` controller loads (keep it under **500 lines**).
+- **Deep dive:** Edge cases, specs, and templates live in `./references/` and are read only if that branch of the task executes.
+
+Just as important is the **Run vs. Read** token rule for helper scripts inside `./scripts/`:
+
+- **Run (`` !`python3 scripts/check.py` `` or invoke via `Bash`):** Dynamic context injection (`` !`command` ``—no space between `!` and the backticks) executes at skill-load time before Claude reads the body, so only `stdout` enters context. For scripts that depend on runtime arguments or may not apply to every invocation, instruct Claude to run them via the `Bash` tool instead. Either way, the script's source code never enters context.
+- **Read:** Forces Claude to ingest the entire script into context, wasting tokens on deterministic plumbing.
+
+## 4. Actively Prune Noise and Scope the Session
+
+Large repositories are full of generated and vendored directories that pollute search results and bloat context. Enforce hard boundaries in `.claude/settings.json`:
+
+- **Block generated and vendored noise:** Add `permissions.deny` rules in `.claude/settings.json` for build outputs, `node_modules/`, `dist/`, lockfiles, and vendored dependencies (for example, `"Read(./dist/**)"` and `"Read(./node_modules/**)"`). Note that `permissions.deny` is tool-specific: `Read` deny rules are applied to `Glob` and `Grep` on a best-effort basis and do **not** block `Bash` commands like `cat`, `find`, or `rg`. Add explicit `Glob`/`Grep` rules where strictness matters.
+- **Launch from the subdirectory:** Where you start `claude` determines which `CLAUDE.md` files load at startup and scopes its default focus. In a monorepo, launching directly inside `/packages/frontend` keeps backend noise out of sight.
+- **Use sparse checkouts or `claudeMdExcludes`:** For very large monorepos, exclude unrelated package instruction files or use sparse worktrees so irrelevant context never sneaks in.
+
+## 5. Keeping Docs Accurate Without Merge Conflicts
+
+Building progressive disclosure docs once is easy. Keeping them accurate six months later—without every developer's pull request colliding on the same root `CLAUDE.md`—is the real engineering problem.
+
+Human-maintained instruction files drift quickly, and asking every contributor to update them inside feature PRs guarantees inconsistent prose and constant merge conflicts. The emerging best practice combines four rules:
+
+### Minimize what needs updating
+Strip out anything an agent can already read directly from the repo. Don't document file trees, API signatures, or schemas in `CLAUDE.md`—those churn on every PR. Stick to **architectural invariants, non-obvious gotchas, build/test commands, and pointers to canonical files**. Cutting volatile facts eliminates roughly 80% of doc churn before you automate a single line.
+
+### Generate structural maps deterministically (no LLM)
+For artifacts that *do* change constantly—directory layouts, dependency graphs, or data-model lineage—don't ask an LLM to maintain them. Run a deterministic script in CI on merge to regenerate a lightweight `REPO_MAP.md` or metadata index. Identical repo state produces identical output, with zero hallucinations.
+
+### Add lightweight PR guardrails
+Keep manual edits out of core instruction files with standard repo controls:
+
+- **`CODEOWNERS`:** Restrict manual edits to root `CLAUDE.md` and `.claude/skills/` to maintainers (or your automation bot) so routine feature PRs don't casually bloat them.
+- **Dead-path checks:** A small CI script verifying that every backticked file path inside `CLAUDE.md` resolves to a real file on disk.
+- **Line-count budgets:** Warn or fail if root `CLAUDE.md` creeps past ~100 lines.
+
+### Run a post-merge "Doc Steward" agent (not pre-merge)
+Instead of forcing feature branches to update shared docs before merging, run a **post-merge** workflow on `push` to `main` (or on a daily/weekly cron batch for high-velocity repos):
+
+1. Inspect `git diff` from the merged commit(s) and filter strictly for **structural changes** (new directories, changed configs, moved entrypoints, updated test commands)—ignoring routine bug fixes.
+2. Invoke a headless agent (such as `claude-code-action`) scoped strictly to `CLAUDE.md`, `CONTEXT.md`, and `.claude/skills/`.
+3. Give it a narrow prompt: *"Only update existing pointers, commands, or architectural summaries that are now factually inaccurate due to this diff. Do not rewrite prose or add speculative notes."*
+4. Gate the output on your dead-path check, then commit directly to `main` (with `[skip ci]`) or—safer for most teams—update a **single rolling auto-PR** that a maintainer can skim and merge.
+
+Because the steward runs *after* merge, parallel feature branches never fight over `CLAUDE.md`.
+
+## Babystep vs. Robust Design
+
+You don't need CI automation on day one. Start small and graduate to automation once the hierarchy proves its value:
+
+| Layer | Babystep (Day 1) | Robust (Production) |
+| :--- | :--- | :--- |
+| **Root & domain docs** | Lean `/CLAUDE.md` (under 100 lines) + package `CLAUDE.md` files | Same hierarchy, plus `CODEOWNERS` locking manual edits |
+| **Search & noise** | `Glob` → `Grep` → `Read`, subagents, `.claude/settings.json` deny rules | Same boundaries, plus sparse checkouts / `claudeMdExcludes` in monorepos |
+| **Workflows** | Inline notes only where critical | Multi-file `.claude/skills/` with `references/` and run-only `scripts/` |
+| **Volatile maps** | None—read live from disk | CI script deterministically regenerates `REPO_MAP.md` on merge |
+| **Maintenance** | Manual review when something drifts | Dead-path linter, line-budget check, and post-merge Doc Steward rolling PR |
+
+Next up: [Progressive Disclosure for Large Repos (Part 2: An Example Implementation)](/writing/progressive-disclosure-in-practice), where we turn these principles into a subagent-driven bootstrap skill, a Claude-only rollout prompt, and a copy-pasteable context-gathering block.
+
+## Primary Sources
+
+- [Claude Code Overview](https://code.claude.com/docs/en/overview) — `CLAUDE.md` instructions, skills, hooks, and CI/CD automation.
+- [Claude Code Agent Skills Best Practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) — Multi-file skill layout, `references/` progressive disclosure, and run vs. read token rules.
+- [Steering Claude Code Guide](https://claude.com/resources/articles/steering-claude-code-skills-hooks-rules-subagents-and-more) — Comparison of how path-scoped rules, `CLAUDE.md`, skills, hooks, and subagents load, compact, and drop from context.
+- [Claude-Mem: Progressive Disclosure](https://docs.claude-mem.ai/progressive-disclosure) — Layered index → context → details → raw evidence pattern.
+- [Claude Skills: How Progressive Disclosure Actually Works (OrcaRouter)](https://www.orcarouter.ai/blog/claude-skills-explained-progressive-disclosure) — Breakdown of YAML metadata, `SKILL.md` body, and on-demand reference files/scripts.
